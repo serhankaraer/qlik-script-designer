@@ -1,0 +1,537 @@
+# Qlik Script Tasarımcısı (prototip)
+
+Qlik Sense load script'ini **sürükle-bırak** ile tasarlayan web uygulaması. Soldaki paletten bileşenler
+(LoadQvd, Transform, JoinTo …) tuvale bırakılır, düğümler oklarla bağlanır. Uygulama akıştan
+**lineage alt rutinlerini kullanan** Qlik script'ini üretir, isterseniz doğrudan Qlik Sense uygulamasına
+yazar ve reload eder.
+
+Asıl çıktı script değil **akış (pipeline) JSON'udur**; script ondan üretilir. Bu sayede:
+
+- Her düğümün çıkış alanları tasarım anında bilinir (şema yayılımı).
+- Join anahtarı, kartezyen join, olmayan alan, bağlı olmayan mapping, sentetik anahtar gibi hatalar
+  reload'dan **önce** yakalanır.
+- Reload sırasında `Lineage_<app>.qvd` ve `Model_<app>.qvd` yazılır. Bu dosyalar tasarımın gerçekte
+  nasıl çalıştığını kaydeder.
+
+> Durum: prototip. Üretilen script'ler ve Lineage kütüphanesi henüz gerçek bir Qlik Sense ortamında
+> denenmedi. İlk denemeyi test uygulamasında yapın.
+
+---
+
+## Repo düzeni
+
+Repoda yalnızca şu dosyalar var:
+
+| Dosya | Ne |
+|---|---|
+| `qlik-script-designer.bundle.enc` | Tüm kaynak kodu tek dosyada, AES-256-GCM ile şifreli (anahtar repoda yok) |
+| `unbundle.js` | Bundle'ı anahtarla çözüp klasör yapısına açar; şifreleme ve anahtar üretme de yapar (bağımlılık yok) |
+| `config-diff.js` | Yeni sürümün ayar dosyasını kendi ortamınızınkiyle karşılaştırır (bağımlılık yok) |
+| `README.md` | Bu dosya |
+| `docs/bilesen-qlik-help-esleme.md` | Bileşen ile Qlik Sense yardım sayfaları eşlemesi (kullanıcılar için başlangıç dokümanı) |
+| `qlik/Lineage.qvs` | Lineage alt rutin kütüphanesi (Qlik'e kopyalanacak) |
+| `qlik/ornek-talep-akisi.qvs` | Örnek akıştan üretilen script (`Must_Include` ile) |
+| `qlik/ornek-talep-akisi-gomulu.qvs` | Aynı script, kütüphane içine gömülü |
+| `qlik/ornek-talep-akisi.json` | Örnek akış (tasarımcıda "Akış yükle" ile açılır) |
+| `qlik/ornek-olay-gelismis.qvs` / `.json` | Gelişmiş örnek: tüm P1 bileşenleri tek akışta (olay yönetimi) |
+| `qlik/ornek-akis-kontrolu.qvs` / `.json` | Döngü/koşul örneği: Settings, IF/ELSE, FOR EACH, ErrorMode, DataQualityCheck, LinkTable |
+
+## Kurulum
+
+Diğer komutlar: `node unbundle.js --coz <bundle.enc> <bundle.txt>` (yalnız çöz), `node unbundle.js --sifrele <bundle.txt> <bundle.enc>`
+(şifrele), `node unbundle.js --anahtar-uret [dosya]` (yeni anahtar). Yanlış anahtar ya da değiştirilmiş dosya
+"Çözülemedi" hatası verir. Şifreleme: AES-256-GCM, 256 bit anahtar, her şifrelemede yeni rastgele 96 bit IV,
+128 bit doğrulama etiketi; başlık satırları da doğrulamaya dahil, içerik önce gzip'lenir.
+
+Bundle şifrelidir. Anahtar dosyasını (`qsd-bundle.key`, 32 bayt base64) size ayrı yoldan iletilir; repoya konmaz
+(`.gitignore`). `unbundle.js` anahtarı şu sırayla arar: `--anahtar-dosyasi <dosya>`, `QSD_BUNDLE_KEY` ortam değişkeni,
+bundle'ın yanındaki ya da bulunduğunuz klasördeki `qsd-bundle.key`.
+
+```bash
+node unbundle.js qlik-script-designer.bundle.enc qlik-script-designer --anahtar-dosyasi C:\anahtarlar\qsd-bundle.key
+cd qlik-script-designer
+npm install
+npm run build        # web + server derlenir (web derlemesi server/public altına yazılır)
+npm start            # http://localhost:3100
+```
+
+- Bundle içinde arayüzün **derlenmiş hali** (`server/public`) de var. Şirket ağında frontend
+  paketleri (vite, react) kurulamıyorsa yalnızca server'ı derleyebilirsiniz:
+  `npm install -w server && npm run build -w server && npm start`.
+- Qlik olmadan denemek için: `npm run start:mock` (iki sahte uygulama, sahte reload log'u).
+- Node.js 20.11+ gerekir (20.11.0 ile kurulum, derleme ve testler doğrulandı). Frontend araçları bu yüzden Vite 5 / Vitest 2 sürümünde tutuluyor; Vite 6+ Node 20.19 ister.
+
+### Yeni sürümde ayarları korumak (config-diff.js)
+
+Yeni bundle açıldığında `server/config/default.json` yeni sürümle gelir. Kendi değerlerinizi `server/config/local.json`
+içinde tutarsanız ezilmez (servis `default.json`'ın üstüne `local.json`'ı yazar). Repo kökündeki `config-diff.js`
+iki JSON'ı anahtar bazında karşılaştırır:
+
+```bash
+# yeni sürümde eklenen / kaldırılan / yapısı değişen anahtarlar
+node config-diff.js yeni/server/config/default.json eski/server/config/default.json
+# değeri farklı olanlar da
+node config-diff.js yeni/server/config/default.json eski/server/config/default.json --degerler
+# eski default.json'ı elle değiştirdiyseniz: yalnız farklı değerleri local.json'a çıkar (bir kez yapmanız yeter)
+node config-diff.js yeni/server/config/default.json eski/server/config/default.json --local yeni/server/config/local.json
+# yeni yapı + sizin değerleriniz tek dosyada
+node config-diff.js yeni/server/config/default.json eski/server/config/default.json --birlestir birlesik.json
+```
+
+`--tum` açıklama anahtarlarını (`_aciklama` vb.) da karşılaştırır. Aynı araç ajan ayarları için de kullanılabilir:
+`node config-diff.js yeni/agent/ajan.config.ornek.json <Qlik sunucusundaki>/ajan.config.json`. Yetki dosyası
+(`server/data/yetki.json`) bundle'da yoktur, güncellemede ezilmez; yeni örnek alanlar için
+`node config-diff.js yeni/server/config/yetki.ornek.json server/data/yetki.json` ile bakabilirsiniz.
+
+### Qlik bağlantısı
+
+`server/config/default.json` > `qlik` (resolver servisiyle aynı yapı). Değişiklikleri
+`server/config/local.json` dosyasına yazmanız yeterli, o dosya varsayılanın üstüne yazılır.
+
+```json
+{
+  "qlik": {
+    "mode": "enigma",
+    "engineUrl": "wss://qlik-server.sirket.local:4747/app/{appId}",
+    "auth": { "type": "cert", "userDirectory": "INTERNAL", "userId": "sa_engine" }
+  }
+}
+```
+
+- Sertifikalar: `server/certs/` (root.pem, client.pem, client_key.pem).
+- Ortam değişkenleri: `PORT`, `QLIK_MODE` (enigma|mock), `QLIK_ENGINE_URL`, `QLIK_AUTH_TYPE`.
+- Uygulama listesi ve yeni uygulama için `{appId}` yerine `engineData` kullanılır.
+- Kimlik doğrulama yok (geliştirme/test aracı). Script yazan kullanıcı, config'teki servis kullanıcısıdır.
+
+### Lineage kütüphanesini Qlik'e koymak
+
+1. QMC'de `Meta` adlı bir **folder data connection** oluşturun (ör. `\\paylasim\qlik\Meta`).
+2. `qlik/Lineage.qvs` dosyasını o klasöre kopyalayın.
+3. Akış ayarlarında "Lineage kütüphanesi = Must_Include ile dosyadan", yol `lib://Meta/Lineage.qvs`.
+
+Kütüphaneyi dosya olarak koyamıyorsanız ayarı **"Script'e gömülü"** yapın; tüm alt rutinler script'in
+içine yazılır. Lineage/Model QVD'leri `vLinDir` klasörüne (varsayılan `lib://Meta`) yazılır.
+
+---
+
+## Kullanım
+
+Ekran üç bölümden oluşur. Solda **palet**, ortada **tuval** (altında üretilen script ve kontroller),
+sağda **özellik paneli** bulunur.
+
+1. Paletteki bir bileşeni tuvale sürükleyin (ya da tıklayın).
+2. Düğümün sağındaki noktadan bir sonraki düğümün solundaki noktaya ok çekin.
+   - **JoinTo / ConcatTo** iki girişlidir: `hedef` (sonuç bu tabloda kalır) ve `kaynak` (eklenir, sonra düşer).
+   - **Transform** üstte ayrıca `mapping` girişi taşır. LoadMap düğümlerini buraya bağlayın (turuncu kesikli ok).
+3. Düğümü seçip sağ panelden alanları girin. Her satıra bir alan yazılır: `KaynakKolon as YeniAd`
+   ya da `ifade as Ad`. Panelde **giriş alanları** çip olarak görünür. Bir çipe tıklayınca alan listeye eklenir.
+4. Modelde kalacak tabloların son düğümünde **"Modelde kalsın"** kutusunu işaretleyin.
+   İşaretlenmemiş ara tablolar son kullanıldıkları adımdan sonra **otomatik düşürülür** (DropTable düğümü yoktur).
+5. Alttaki **Üretilen script** sekmesinde seçili düğümün satırları vurgulanır. Bir satıra tıklayınca
+   o satırı üreten düğüm seçilir. **Kontroller** sekmesi tüm hata ve uyarıları gösterir.
+6. **Qlik'e gönder**: uygulamayı seçin (ya da yeni oluşturun) ve yazma biçimini belirleyin:
+   - *İlk sekmeyi koru*: Mevcut script'in ilk sekmesi (Main: `SET DateFormat` vb.) kalır, geri kalanı tasarımcı script'iyle değişir.
+   - *Tamamını değiştir*.
+   - Eski script her seferinde `server/data/backups/` altına yedeklenir.
+   - "Reload et" işaretliyse reload log'u canlı toplanıp gösterilir. `##LIN` satırları renklidir.
+   - Akışta hata varsa gönderme kapalıdır.
+
+**Palet** katalogdaki 8 grupta durur (Kaynaklar, Dönüştürme, Birleştirme, Model ve metadata, Çıktı,
+Akış kontrolü, Oturum ve ayarlar, Kalıplar). Gruplar başlığa tıklayınca açılır/kapanır; üstteki arama kutusu
+ad ve açıklamada arar.
+
+**Kapsayıcılar** (ForEach, ForNext, DoLoop, IfElse, SwitchCase, ErrorMode) tuvalde kesikli kenarlı kutudur.
+Adımları kutunun içine sürükleyince o adımlar döngüde / koşulda / hata yakalamada çalışır; dışarı sürükleyince
+çıkar. Kutu köşesinden büyütülür. ELSEIF/ELSE için ikinci bir IfElse kutusu koyup "Önceki bloğun devamı"
+alanında ilk kutuyu seçin (koşul boşsa ELSE olur). SwitchCase aynı şekilde CASE/DEFAULT zinciri kurar.
+Döngü dışında üretilip döngü içinde kullanılan ara tablolar döngü kapandıktan sonra düşürülür.
+
+Üst çubuktaki **Örnek akış** (Jira+TFS talepleri) ve **Gelişmiş örnek** (incremental load, conformed takım
+boyutu, IntervalMatch ile SLA, takvim, özet, crosstable bütçe, yorumlar, sözlük) ve **Döngü/koşul örneği**
+hazır akışları yükler.
+
+Akış tarayıcıda otomatik kaydedilir. **Akışı indir (JSON)** ve **Akış yükle** ile dosya olarak taşınır.
+
+### Düğüm tipleri
+
+| Düğüm | Üretilen çağrı | Not |
+|---|---|---|
+| LoadQvd | `CALL LoadQvd('Tablo', 'lib://…/x.qvd')` | `vF` alanlar, `vW` koşul |
+| LoadFile | `CALL LoadFile('Tablo', 'lib://…/x.csv')` | CSV/TXT, Excel, QVD; biçim `vFmt` |
+| LoadSQL | `LIB CONNECT TO` + `CALL LoadSQL(...)` | SQL `vSQL`, alanlar preceding load |
+| LoadMap | `CALL LoadMap('Map', ...)` | Tam iki alan (anahtar, değer) |
+| Transform | `CALL Transform('Yeni', 'Giris')` | RESIDENT ile yeni tablo; `*` giriş alanlarının hepsi |
+| JoinTo | `CALL JoinTo('Hedef', 'Kaynak', 'Left', 'Anahtar')` | Gerçek anahtar = ortak alanlar |
+| ConcatTo | `CALL ConcatTo('Hedef', 'Kaynak')` | |
+| RenameField | `CALL RenameField('Tablo', 'Eski', 'Yeni')` | Qlik'te tüm tablolarda geçerlidir (uyarı verilir) |
+| DropFields | `CALL DropFields('Tablo')` | |
+| StoreQvd | `CALL StoreQvd('Tablo', 'lib://…/x.qvd')` | App'ler arası lineage zincirinin halkası |
+| Özel script | `_Basla` … script … `_Bitir` | Çıkış tablosu ve alanları beyan edilir |
+| LoadFolder | `CALL LoadFolder('Tablo', 'lib://…/Klasor', '*.qvd')` | `FOR EACH … FileList()`; her dosya ayrı lineage adımı, opsiyonel `FileBaseName()` alanı |
+| Aggregate | `CALL Aggregate('Ozet', 'Giris')` | `vG` GROUP BY alanları; boşsa tüm tablo tek satır |
+| Crosstable | `CALL Crosstable('Uzun', 'Genis', 'Ozellik', 'Deger', n)` | Kolonlar boşsa niteleyici dışındaki tüm alanlar çevrilir |
+| FilterExists | `CALL FilterExists('Yeni', 'Giris', 'Ref', 'Alan', 'RefAlan', 'Not'/'')` | Referans değerler geçici `_qsd_exists_key` alanına alınır (kaynağın kendi değerleri karışmaz) |
+| AutoNumberKey | `CALL TransformAs('AutoNumberKey', …)` | `Kaynak & '\|' & ID` ya da `AutoNumber(...)` |
+| IntervalMatch | `CALL IntervalMatch('Kopru', 'Araliklar')` | `vIM` tarih (+anahtar), `vF` başlangıç/bitiş; köprü genelde JoinTo ile aralık tablosuna katılır |
+| CommentField | `COMMENT FIELD … WITH '…'` | `Alan => label=..; syn=..; role=..; agg=..; desc=..` |
+| ApplyDictionary | `CALL ApplyDictionary('lib://Meta/Sozluk.qvd', map, tagMap)` | `COMMENT FIELDS USING` (+ `TAG FIELDS USING`); **her zaman script sonunda** |
+| SetVariable | `LET`/`SET` | **Her zaman script başında**; diğer düğümlerde `$(ad)` |
+| MasterCalendar | `CALL MasterCalendar('Takvim', 'Giris', 'Tarih')` | Min–max arası günler; Yil, Ceyrek, Ay, YilAy, Hafta, Gun, HaftaGunu, IsGunuMu (önek ile) |
+| IncrementalLoad | `IncrementalSonTarih` + `IncrementalLoad(...)` | insert / upsert / upsertDelete; SQL'de `$(vLinSonTarihMetin)`; sonuç QVD'ye geri yazılır |
+| ConformedDimension | `CALL ConformedAdd('Boyut', 'KaynakTablo')` (kaynak başına) | `Tablo \| Etiket \| IdAlani \| AdAlani` satırları; mapping bağlıysa ortak kod `ApplyMap` ile |
+
+### Katalogdaki diğer bileşenler (v0.3)
+
+| Grup | Bileşenler | Lineage kütüphanesindeki karşılığı |
+|---|---|---|
+| Kaynaklar | LoadParquet, LoadXmlJsonHtml, LoadRest, LoadInline, AutoGenerate, LoadFromField, Binary, SqlMetadata, Extension (SSE) | `LoadFile` (biçim `vFmt`), `LoadSQLAs`, `AutoGen`, `LoadFromField`; Inline/Binary/SqlMetadata/SSE doğrudan ifade + `_Basla/_Bitir` |
+| Dönüştürme | Distinct, Sort, RowWindow, Limit, WhileLoop, Generic, Hierarchy, HierarchyBelongsTo, MapUsing, RenameFieldsByMap, RenameTable, DropTable | `ResidentLoad` (`vPre`, `vMod`, `vWhile`, `vOrder`), `Generic`, `Hierarchy`, `HierarchyBelongsTo`, `RenameTable`, `DropTable` |
+| Birleştirme | KeepTo | `KeepTo` (Left/Right/Inner; ortak anahtarla `Inner Join … LOAD DISTINCT` benzetimi, tablolar ayrı kalır) |
+| Model ve metadata | CommentTable, TagField, UntagField, Qualify, LoosenTable, Star, Alias, Semantic, NullHandling, SectionAccess, Derive | doğrudan ifadeler; Semantic `ResidentLoad` |
+| Çıktı | StoreFile (CSV/Parquet); StoreQvd'ye "sadece bu alanlar" | `StoreAs` (`vFmt`, `vSF`) |
+| Akış kontrolü | ForEach, ForNext, DoLoop, IfElse, SwitchCase, ErrorMode (kapsayıcı), VariablesFromTable, CallSub, Include, Exit, Trace/Sleep, Execute | `VariablesFromTable`; diğerleri doğrudan ifade |
+| Oturum ve ayarlar | Settings, Connect, Directory, PartialReload; LoadSQL'e BUFFER seçeneği | `LoadSQLAs(…, 'Buffer')` |
+| Kalıplar | SCD2, LinkTable, CrossSourceUnion, DataQualityCheck | `SCD2`, `LinkAdd`, `UnionAdd`, `DQ` |
+
+Notlar:
+- **Binary** script'in ilk ifadesi olarak yazılır. "İlk sekmeyi koru" ile gönderirken sunucu BINARY satırını
+  korunan sekmenin en başına taşır. Bir akışta tek Binary olabilir.
+- **SectionAccess** hatalı olursa uygulamaya kimse giremez. Reload hesabını ADMIN olarak ekleyin, önce kopyada deneyin.
+- **DataQualityCheck** kontrolleri: `satir >= 1000`, `null Alan <= 0.05`, `tekil Alan`. "Durdur" seçilirse
+  reload bilerek hata verir, önceki veri korunur.
+- **LinkTable** fact tablolarına bağlantı anahtarını ekler ve ortak anahtar alanlarını fact'lerden siler.
+- **Qualify / Alias / MapUsing / RenameFieldsByMap** sonraki tüm yüklemeleri etkiler; şema yayılımı bunları tam izlemez (uyarı verilir).
+- **Generic** veriye göre değişen sayıda tablo üretir; çıkışı başka düğüme bağlanamaz.
+
+### Yetki, kimlik ve imza (v0.4)
+
+- **Kullanıcı**: v0.5'te SSO + AD form girişi geldi, aşağıya bakın.
+- **Yetki dosyası**: `server/data/yetki.json` (ilk açılışta `config/yetki.ornek.json`'dan kopyalanır, değişince sunucuyu
+  yeniden başlatmaya gerek yok). Roller: `gruplar` (palet grupları), `bloklar`, `haric`, `yollar` (izinli `lib://` önekleri),
+  `baglantilar`, `gonder`, `reload`. `kullanicilar` kullanıcıyı rollere bağlar, `"*"` varsayılan roldür.
+  Depo bir arayüzün arkasında (`PolicyStore`); SQLite'a geçişte yalnızca bu sınıf değişir.
+- **Palet** yalnızca izinli bileşenleri gösterir. Yetkisiz bileşen, bağlantı ya da klasör içeren akış (ör. içe aktarılmış JSON)
+  Kontroller'de hata verir ve **sunucu da reddeder**.
+- **Attach file / yol kuralı** herkese uygulanır: dosya yolları `lib://` ile başlamalı, `lib://AttachedFiles` ve göreli/mutlak
+  yollar yasak. Metin içindeki `lib://` başvuruları ve `LIB CONNECT TO` da denetlenir. `$(değişken)` ile verilen yollar
+  çalışma anında denetlenemediği için bilgi notu çıkar.
+- **Bağlantılar** Qlik'ten gelir (`GET /api/qlik/connections`) ve yetkiye göre süzülür; düğümlerde açılır liste olarak seçilir.
+  İzinli klasörler yol alanlarında öneri olarak çıkar.
+- **Qlik'e gönder**: tarayıcı script göndermez, **akış JSON'unu** gönderir. Sunucu script'i kullanıcının yetkileriyle kendisi
+  üretir (`server/src/_core` = `web/src/core` kopyası, build sırasında `tools/sync-core.js` ile), Qlik'e servis kullanıcısıyla
+  yazar ve tasarımcı bölümüne imza koyar (`// qsd-imza: <sha256> | kullanıcı | zaman | akış`). Qlik'te bu bölüm elle
+  değiştirilirse sonraki gönderim reddedilir; "Yine de yaz" ile (force) üzerine yazılır, eski script her durumda yedeklenir.
+  `GET /api/qlik/apps/:id/check` imza durumunu verir.
+- **SQL etiketi**: LoadSQL ve IncrementalLoad SQL'inin başına `/* qsd app=.., akis=.., adim=.., kullanici=.. */` eklenir
+  (DB tarafında izleme için).
+- **Lineage süreleri**: `_lin_Basla`, `_lin_Bitis`, `_lin_SureSn` (saniye), `_lin_Akis`, `_lin_Kullanici` alanları eklendi.
+- **Veri modeli** sekmesi: reload'dan önce akıştan çıkarılan model; ilişki alanları, sentetik anahtar, döngüsel ilişki ve
+  bağlantısız tablolar gösterilir.
+
+### Giriş: SSO, yoksa form + Active Directory (v0.5)
+
+Arada IIS ya da reverse proxy yoktur; kimliği Node backend'i kendisi doğrular.
+
+1. **SSO (Windows oturumu)**: arayüz açılınca `GET /api/sso` çağrılır. Backend `401 WWW-Authenticate: Negotiate` döner,
+   tarayıcı Windows oturumunun Kerberos (olmazsa NTLM) token'ıyla tekrar gelir, backend token'ı Windows SSPI ile doğrular
+   (`node-expose-sspi`, `auth.sso.mode = "sspi"`, yalnızca Windows Server). Kullanıcı `SIRKET\ad` ve AD grupları alınır,
+   imzalı oturum çerezi verilir.
+2. **Form**: SSO başarısızsa (tarayıcı token göndermedi, sunucu Windows değil, vb.) giriş ekranı açılır. Kullanıcı
+   `SIRKET\ad`, `ad@sirket.local` ya da yalnızca `ad` yazabilir. Backend `ad@upnSuffix` ile AD'ye **LDAP bind** yapar
+   (`auth.ldap`, LDAPS önerilir, kendi CA'nız için `caFile`). `baseDN` doluysa `memberOf` grupları okunur.
+   Boş şifre her zaman reddedilir, 5 hatalı denemede 5 dakika kilit. Ekranda "Windows oturumumla gir" düğmesi de var.
+3. **Geliştirme kullanıcısı**: `auth.allowDevUser=true` ise `auth.devUser` (varsayılan kapalı).
+
+Oturum çerezi HMAC imzalı ve HttpOnly'dir (`auth.session`, varsayılan 10 saat; anahtar `data/oturum.anahtar`'a üretilir).
+Şifre saklanmaz. "çıkış" sonrası SSO otomatik denenmez (aynı sekmede form açılır).
+
+**SSO için ortam gereksinimleri (Windows Server)**
+- Sunucu alan (domain) üyesi olmalı; Node bir alan servis hesabıyla (ya da LocalSystem/makine hesabıyla) çalışmalı.
+- Kerberos için SPN: `setspn -S HTTP/qsd.sirket.local SIRKET\servis_hesabi` (kullanıcıların açtığı adres için; makine
+  hesabıyla çalışıyorsa SPN zaten vardır). SPN yoksa NTLM'e düşer, o da çalışır.
+- Tarayıcı: site "Yerel intranet" bölgesinde olmalı (GPO). Chrome/Edge için `AuthServerAllowlist = *.sirket.local`.
+- `node-expose-sspi` isteğe bağlı bağımlılıktır; Windows'ta `npm install` ile kendiliğinden kurulur, Linux'ta atlanır.
+- Gruplar çoksa `auth.sso.groupFilterRegex` ile süzün (ör. `QS_`).
+
+`auth.ldap.mode` varsayılanı `mock`tur: AD yerine `mockUsers` (ör. `SIRKET\serhan` / `deneme`) kullanılır. Üretimde
+`config/local.json` içinde `"ldap": {"mode": "ldap", "url": "ldaps://...", "domain": "SIRKET", "upnSuffix": "sirket.local",
+"baseDN": "DC=sirket,DC=local"}` ve HTTPS'te `"session": {"secure": true}` verin. Önünde kimlik doğrulayan bir proxy
+olursa `auth.userHeader` + `trustedProxies` ile başlıktan da okunabilir (varsayılan kapalı).
+Uç noktalar: `GET /api/sso`, `GET /api/auth/info`, `POST /api/login {username, password}`, `POST /api/logout`,
+`GET /api/me` (`source`: sso|form|dev).
+
+### Bileşen yardımı (v0.6)
+
+Sağ üstteki **"? Yardım"** düğmesi yardım modunu açar (tercih tarayıcıda hatırlanır). Açıkken paletteki ve tuvaldeki her
+bileşenin köşesinde "?" görünür; tıklanınca ayrıntılı açıklama, ne zaman kullanılacağı, düz Qlik karşılığı örnek, dikkat
+notu ve Qlik Sense yardım sayfalarına (tr-TR) bağlantılar açılır. Kapalıyken ikonlar görünmez, yanlışlıkla tıklanmaz.
+İçerik: `web/src/core/help.ts` ve `web/src/core/help-links.ts`.
+
+Tuvaldeki bir kutunun "?" ikonu o kutuya özeldir (v0.6.1): kutunun kendi ayarlarıyla ne yaptığını düz Türkçe anlatır
+(girdi/çıktı tabloları, filtre, eşleşme alanı, sonuç alanları, düşen ara tablolar, uyarılar), aynı işin **ham Qlik
+script'ini** (lineage çağrıları açılmış, kayıt satırları atılmış; `web/src/core/raw.ts`) ve tasarımcının ürettiği satırları
+gösterir. Ham script yalnızca okumak içindir; Qlik'e her zaman tasarımcının ürettiği satırlar gönderilir. Döngüde
+ilk turdaki dal (NoConcatenate) gösterilir.
+
+### Roller ve bileşen seviyeleri (v0.5)
+
+Her bileşenin bir seviyesi vardır. Rol, `seviye` ile o seviyeye kadar olan bileşenleri görür
+(temel ⊂ normal ⊂ ileri). Seviyeler `yetki.json` içindeki `"seviyeler": {"loadSql": "ileri"}` ile değiştirilebilir.
+
+| Seviye | Bileşenler |
+|---|---|
+| **Temel** | LoadQvd, LoadFile, LoadInline, LoadMap, Transform, JoinTo, ConcatTo, RenameField, DropFields, Aggregate, FilterExists, AutoNumberKey, Distinct, Sort, Limit, RenameTable, DropTable, CommentField, CommentTable, TagField, MasterCalendar, SetVariable, StoreQvd, Trace / Sleep |
+| **Normal** | LoadSQL, LoadFolder, LoadParquet, LoadXmlJsonHtml, AutoGenerate, Crosstable, IntervalMatch, RowWindow, WhileLoop, Hierarchy, HierarchyBelongsTo, MapUsing, RenameFieldsByMap, KeepTo, ApplyDictionary, UntagField, LoosenTable, NullHandling, Derive, StoreFile, ForEach, ForNext, IfElse, SwitchCase, ErrorMode, VariablesFromTable, Settings, Connect, IncrementalLoad, ConformedDimension, SCD2, LinkTable, CrossSourceUnion, DataQualityCheck |
+| **İleri** | Özel script, LoadRest, LoadFromField, Binary, SqlMetadata, Extension (SSE), Generic, Qualify, Star, Alias, Semantic, SectionAccess, DoLoop, CallSub, Include, Exit, Execute, Directory, PartialReload |
+
+Örnek roller (`config/yetki.ornek.json`):
+
+| Rol | Ne yapar | Okuma | Yazma | Bağlantı |
+|---|---|---|---|---|
+| yonetici | Her şey (Execute, Section Access dahil) | tümü | tümü | tümü |
+| gelistirici-temel | QVD/dosyadan model, ortak QVD katmanına yazar; SQL ve döngü yok | QVD, Dosyalar, Meta, Cikti | aynı | yok |
+| gelistirici-normal | + SQL ile kaynaktan çekme, artımlı yükleme, döngü/koşul, kalıplar | aynı | aynı | DWH, REST_Jira |
+| gelistirici-ileri | + Özel script, REST, Binary, Include, Qualify vb. (Execute/Section Access hariç) | aynı | aynı | + ORACLE_ERP |
+| analist-temel | Onaylı QVD'lerden kendi modelini kurar | QVD, Meta, Analist | yalnız `lib://Analist/` | yok |
+| analist-normal | + Crosstable, IntervalMatch, döngü/koşul, sözlük, kalıplar | + Dosyalar | yalnız Analist | yok |
+| analist-ileri | + Generic, Qualify, Alias, Semantic gibi modelleme; SQL/REST/serbest script yok | aynı | yalnız Analist | yok |
+
+**Geliştirici ile analistin farkı** seviyede değil, veri sınırındadır: geliştirici kaynak sistemlere (SQL, REST) bağlanır ve
+herkesin kullandığı ortak QVD katmanını üretir; analist kaynağa hiç bağlanmaz, yalnızca onaylı QVD'leri okur ve yalnızca
+kendi alanına (`lib://Analist/`) yazar. Seviye ise aynı rol içinde ne kadar karmaşık/riskli bileşen kullanılabildiğini belirler.
+Okuma ve yazma yolları ayrıdır (`yollar`, `yazmaYollari`). İkisi de kendi uygulamasını reload edebilir.
+
+Kullanıcı → rol: `kullanicilar` (kullanıcı satırı) ve/veya `adGruplari` (AD grubu → roller, ör. `QS_Gelistirici_Normal`).
+İkisi birleşir; hiçbiri yoksa `"*"` satırı uygulanır.
+
+### Kolon lineage, dosya seçici ve QVD alanları (v0.7)
+
+**Kolon lineage.** Alttaki "Kolon lineage" sekmesi, reload sonunda modelde kalan her tablo ve STORE edilen
+her QVD/dosya için kolon kolon kaynağı gösterir: kaynak dosya/bağlantı (SQL'de `FROM` tablosu), kaynak kolon
+ve yol boyunca uygulanan dönüşümler (`[adım] ifade as Ad`, ApplyMap'in mapping kaynağı, Concat/Join birleşimi,
+Rename, Crosstable, takvim, AutoNumber, LinkTable anahtarı). Satıra tıklamak ilgili adımı seçer.
+Analiz statiktir (akış JSON'undan çıkar, Qlik'i çalıştırmaz); `*`, değişkenli yollar (`$(vDosya)`) ve Custom
+blokların içi tam izlenemez.
+
+Aynı bilgi script'e de yazılır: `CALL LineageKapat;` sonrasında `_KolonLineage` tablosu üretilir ve
+`$(vLinDir)/KolonLineage_$(vLinApp).qvd` olarak saklanıp düşürülür (kolonlar `_kl_App, _kl_Akis, _kl_HedefTur,
+_kl_Hedef, _kl_Tablo, _kl_Kolon, _kl_KaynakTur, _kl_Kaynak, _kl_KaynakKolon, _kl_KaynakAdim, _kl_Donusum, _kl_Zaman`).
+Akış ayarlarındaki kutuyla kapatılabilir. EDC ya da katalog bu QVD'yi okuyabilir.
+
+**Dosya seçici.** Yol alanlarının yanındaki 📁 düğmesi, kullanıcının yetkisi dahilindeki klasör ağacını açar
+(`GET /api/files?path=lib://QVD/`). Kök, Qlik'teki klasör bağlantılarıdır; yetki dosyasındaki `yollar`a göre
+süzülür (izin `lib://QVD/Satis/` ise `QVD` görünür ama içinde yalnızca `Satis` listelenir). STORE/IncrementalLoad
+yollarında yazma yetkisi (`yazmaYollari`) olan klasörler görünür ve dosya adı girilir. Liste varsayılan olarak
+Qlik Engine'den gelir (`GetFolderItemsForConnection`, servis kullanıcısıyla).
+
+**QVD alanları.** LoadQvd'de "Alanları QVD'den oku" düğmesi QVD'nin XML başlığındaki alan listesini getirir
+(`GET /api/qvd/fields?path=…`). Alan kutusu boşsa hepsi yazılır, doluysa yalnızca eksikler eklenir. Seçiciden
+QVD seçildiğinde alan kutusu boşsa kendiliğinden okunur. Engine'de önce `GetFileTableFields` denenir, olmazsa
+oturum uygulamasında başlık `XmlSimple` ile okunur. Daha hızlı yol: `config/local.json` içinde
+`"files": {"klasorler": {"QVD": "\\\\fs01\\qlik\\QVD"}}` verilirse o bağlantı sunucunun dosya sisteminden
+okunur (yalnızca başlık okunur; satır sayısı, etiketler ve alan yorumları da gelir; servis hesabına okuma izni gerekir).
+
+**Tuval.** Tuvalde tarayıcının sağ tık menüsü kapalıdır.
+
+**İki çeşit .qvs (v0.7.2).** ".qvs indir ▾" iki seçenek sunar:
+- *Tasarımcı script'i*: panelde görünen hal (lineage kütüphanesi çağrıları, kolon lineage).
+- *Ham script* (`<ad>_ham.qvs`): tasarımcı hiç yokmuş gibi elle yazılmış düz Qlik script'i. CALL'lar kütüphane
+  gövdeleriyle açılır; lineage, ModelSnapshot, KolonLineage, `vLin*` değişkenleri, Must_Include ve SQL etiket
+  yorumları yoktur. LOAD'lar etiket / LOAD / alanlar alt alta / FROM-WHERE ayrı satırda yazılır.
+  Ara tablolar `_tmp_` önekiyle kalır. Bu dosya imzasızdır; Qlik'e "gönder" ile değil, elle kullanım içindir.
+
+**Paneller (v0.7.1).** Sol (Bileşenler), sağ (Özellikler / Akış ayarları) ve alt (script) panel aradaki
+çizgiden sürüklenerek boyutlandırılır. Çizgiye çift tıklamak, köşedeki « » düğmesi ya da çok küçültmek paneli
+daraltır: yanlarda başlığı yazan dar bir şerit, altta sekme çubuğu kalır; tıklayınca açılır. Ayarlar tarayıcıda
+saklanır (`localStorage` anahtarı `qsd.yerlesim`).
+
+### Gruplar, preceding load, join koruması, app bağlama (v0.8)
+
+**Gruplar.** Tuvalde birden çok bileşen seçin (Ctrl+tık ya da sürükleyerek alan seçimi) ve üstte çıkan
+"▣ Seçilen N bileşeni grupla" düğmesine basın. Grup yalnızca görünümdür: adı, rengi ve açıklaması vardır, script'i
+değiştirmez, adım sırasına girmez. Döngü kutularından farklı olarak üstünde sekme biçiminde ad ve kapsadığı adım
+aralığı yazar. Grubu silmek bileşenleri silmez, grubu kaldırır. Bileşenler grubun içine sürüklenip çıkarılabilir;
+grup döngü kutusunun içinde, döngü kutusu da grubun içinde olabilir.
+
+**PrecedingLoad.** Dönüştürme grubundadır. Bir kaynak (LoadQvd/LoadFile/LoadSQL/LoadFolder), Transform, Aggregate
+ya da başka bir PrecedingLoad'un çıkışına bağlanır; onların LOAD'ının üstüne katman olarak yazılır
+(`LOAD … ; LOAD … FROM …`). Alanlar, WHERE ve GROUP BY verilebilir. Üretilen script'te `LET vPL = …` ile
+kütüphane SUB'ına aktarılır; ham script'te doğrudan katmanlı LOAD görünür. Bir Transform ya da Aggregate tek
+kullanımlık bir tablodan RESIDENT ile okuyorsa Kontroller'de "Bu işlem preceding load ile yapılabilir" uyarısı
+çıkar; özellik panelindeki "⤒ Preceding load'a çevir" düğmesi dönüşümü yapar.
+
+**Join koruması.** JoinTo, join'den önce sonuç satır sayısını reload sırasında kesin hesaplar: ortak alanlar
+bulunur, iki tarafta anahtar başına satır sayıları çıkarılıp çarpılır ve toplanır (Left/Inner/Right/Outer için
+eşleşmeyen satırlar eklenir). Ayarlar özellik panelindedir:
+- *Strateji*: satır sınırı (varsayılan 100 milyon), büyüme oranı (sonuç / hedef satır, varsayılan 2), ikisi.
+- *En az eşleşme payı*: hedef satırların en az bu kadarı eşleşmeli (0 = kontrol yok).
+- *Sınır aşılırsa*: reload'ı durdur (hata), join'i atla, yalnızca uyar, koruma kapalı.
+- *Kasıtlı çapraz join*: ortak alan yoksa join normalde hata verir; bu kutu işaretliyse her satır her satırla
+  eşleşir ve yalnızca satır sınırı uygulanır.
+Sonuçlar script log'unda `##JOIN` satırlarıyla görünür.
+
+**Qlik uygulamasına bağlama.** "Qlik'e gönder" penceresinde "Bu akışı bu uygulamaya bağla" işaretliyken
+gönderilen uygulama akışa kaydedilir (akış JSON'unda `settings.qlikBag`). Sonra üst çubukta bağlı uygulama ve
+durum görünür; uygulama yeniden seçilmez. Otomatik aktarım reload yapmadan yalnızca script'i yazar:
+- *Değişiklik sayısı* (varsayılan 5): script bu kadar kez değişince.
+- *Süre* (varsayılan 30 sn): gönderilmemiş ilk değişiklikten bu kadar sonra.
+- *İkisi birden*: "en erken" hangisi önce dolarsa, "en geç" ikisi de dolunca.
+Yalnızca script'i değiştiren düzenlemeler sayılır (bileşen taşımak sayılmaz). Akışta hata varken beklenir,
+düzelince gönderilir. Qlik'te script elle değiştirildiyse aktarım durur; "Yine de yaz" ile üzerine yazılır.
+"Şimdi gönder" beklemeden gönderir.
+
+**Yönetici kuralları (v0.8.1).** Join koruması ve otomatik aktarım `server/data/yetki.json` içindeki
+`ayarlar` bölümünden genel, rol, uygulama ve kullanıcı bazında belirlenir (örnek: `config/yetki.ornek.json`).
+Katmanlar sırayla birbirini alan alan ezer: genel → roller → uygulamalar (Qlik app id) → kullanicilar.
+Kullanıcının birden çok rolü varsa roller arasında en serbest değer geçerli olur.
+- `join`: `maxSatir`, `maxBuyume`, `minOrtusme`, `eylem` (en az bu sertlikte: durdur > atla > uyar > kapali),
+  `strateji`, `caprazIzin` (varsayılan **false**: kasıtlı çapraz join yalnızca izin verilene açılır),
+  `kilitli` (true ise bileşendeki join ayarları hiç kullanılmaz). Kilitli değilse kullanıcı yalnızca
+  sıkılaştırabilir; gevşek değerler sunucuda script üretilirken yönetici sınırına çekilir ve Kontroller'de not düşülür.
+- `aktarim`: `otomatik`, `strateji`, `adet`, `sureSn`, `ikisiMod`, `kilitli` (true ise kullanıcı değiştiremez).
+Bu kurallar ileride `/admin` ekranından düzenlenecek; dosya şimdiden o yapıdadır.
+
+### Qlik ajanı, Çalıştır sekmesi, QVD silme, bellek tahmini (v0.9)
+
+**Qlik ajanı (`agent/`).** Qlik Sense sunucusunda (reload'u yapan düğümde) çalışan, bağımlılığı olmayan küçük
+Node servisi: `node agent/ajan.js` (Node 18+). Ayar: `agent/ajan.config.ornek.json` → `ajan.config.json`.
+Yalnızca `x-qsd-anahtar` başlığı doğru olan (ve `izinliIstemciler` doluysa o IP'lerden gelen) istekleri kabul eder.
+- *QVD silme*: dosya silinmez, bağlantı kökündeki `.qsd-cop/<gün>/` klasörüne taşınır; her işlem
+  `data/ajan-audit.jsonl`'e yazılır; `silme.copGun` (30) gün sonra kalıcı silinir; geri alınabilir.
+  Yalnız `silme.uzantilar` (.qvd) ve `silme.izinliBaglantilar`. Bağlantının klasörü `baglantilar`'dan, yoksa QRS'ten okunur.
+- *Reload izleme*: `izleme.logKlasorleri` içinde uygulamanın en yeni script log'unu `izleme.yoklamaMs` (10 sn)
+  aralıkla, yalnızca yeni eklenen kısmı okuyarak izler. Reload bitince ya da `maxDakika` dolunca kapanır.
+- *Reload görevi*: QRS ile uygulamanın reload görevini başlatır (yoksa `gorevYoksaOlustur`), durumunu okur,
+  durdurur. Görev zaman aşımı yönetici kuralındaki `reload.maxDakika`'ya ayarlanır (`qrs.zamanAsiminiGuncelle`).
+- Testler: `node --test agent/test/`.
+
+Tasarımcı sunucusunda `ajan.mod: http`, `ajan.url`, `ajan.anahtar` (ya da `QSD_AJAN_ANAHTAR`). `ajan.mod: kapali` ise
+reload Engine üzerinden (servis kullanıcısı) yapılır ve canlı izleme Engine log'undan gelir; QVD silme kapalıdır.
+
+**Canlı izleme.** Script her bileşenin başına ve sonuna `TRACE ##QSD <id> BASLA/BITTI` yazar (Akış ayarları:
+`izleme`, varsayılan açık; ham script'te yoktur). Alt paneldeki **Çalıştır** sekmesinde bağlı uygulama için
+"Reload görevi (ajan)" ya da "Doğrudan Engine reload" seçilir. Çalışan bileşen tuvalde turuncu yanıp söner,
+bitenler yeşil ve süresiyle, hatalı olan kırmızı görünür; adım listesi ve log (önemli satırlar / tüm satırlar)
+yanda akar. Gönderilmemiş değişiklik varsa düğme "Gönder ve reload et" olur. Süreler log satırlarındaki
+zamandan hesaplanır. Yetki: rolde `reload: true`. Süre sınırı: `ayarlar.*.reload.maxDakika` (varsayılan 60).
+
+**QVD silme.** Dosya seçicide yazma yetkiniz olan klasörlerdeki .qvd'lerin yanında 🗑 çıkar (rolde `silme: true`).
+Onaydan sonra dosya çöpe taşınır; "🗑 Çöp kutusu" ile kimin ne zaman sildiği görülür ve geri alınır.
+Reload sırasında silmek için **QvdSil** bileşeni (Çıktı grubu): yöntem *ajan* (yöneticinin oluşturduğu REST
+bağlantısı: URL = `http(s)://<ajan>:3200/dosya/sil`, başlık `x-qsd-anahtar`; script yalnızca `QUERY` parametreleri
+ekler, anahtar script'te görünmez) ya da *EXECUTE* (`del`, OverrideScriptSecurity gerekir, geri alınamaz; gerçek
+yol sunucudaki `files.klasorler` eşlemesinden).
+
+**Bellek tahmini.** Her lineage adımında modelin o ana kadarki toplam bellek tahmini `_lin_BellekTahminMB`,
+kalibre edilmiş hali `_lin_BellekMB` ve katsayı `_lin_BellekKatsayi` olarak yazılır (Akış ayarları: `bellek`).
+Tahmin: veri tablosu = satır × alan başına ceil(log2(tekil+1)) bit; sembol tablosu = tekil × (3 örnek değerin
+ortalama uzunluğu + 8, sayıysa +8). "_" ile başlayan tablolar sayılmaz. Qlik script'inde bellek ölçen fonksiyon
+olmadığı için kesin değer değildir. Reload başarıyla bitince sunucu `qlik.metadataUrl`
+(`/api/v1/apps/{appId}/data/metadata`, App Metadata Analyzer'ın kullandığı servis) ile gerçek model boyutunu
+okur, katsayı = gerçek / son tahmin hesaplar (`data/bellek-katsayi.json`) ve sonraki gönderimden itibaren
+script'e yazar. Büyük modellerde (1000+ alan) her adım birkaç yüz ms ekleyebilir; gerekirse kapatın.
+
+**Önizleme ve profil (v0.9.1).** Çalıştır sekmesinde "Önizleme ve profil": tuvalde seçili bileşenler (Ctrl+tık ile
+birden çok, grup ya da döngü kutusu seçilirse içindekiler) ya da tüm akış, onları besleyen yukarı akış bileşenleriyle
+birlikte geçici bir oturum uygulamasında çalışır (bağlı uygulama varsa ondan türetilir, veri bağlantıları için).
+Hiçbir şey kaydedilmez: StoreQvd/StoreFile/QvdSil/Execute/IncrementalLoad/ApplyDictionary atlanır, lineage QVD'leri
+yazılmaz, ara tablolar düşürülmez (her adımın tablosu görülebilir). Limit kaynak başınadır (QVD, dosya, klasör, SQL:
+`FIRST n`); bileşenin özelliklerinde "Önizleme limiti" ile ayrıca verilebilir. Sonuçta her tablo için örnek satırlar
+(Veri) ve Qlik veri yöneticisi tarzı alan profili (Profil: tip, tekil, boş, min/max/ortalama, en sık 5 değer) görünür.
+Yönetici sınırları: `ayarlar.*.reload.onizlemeMaxSatir` (100.000) ve `onizlemeMaxSn` (120).
+Engine çağrıları (CreateSessionAppFromApp, GetTableData, Evaluate) gerçek Qlik'te denenmedi.
+
+### Yönetim ekranı: kurallar, roller, genel ayarlar, denetim (v1.0)
+
+Adres: `http://<sunucu>:3100/admin` (üst çubukta **⚙ Yönetim**, yalnızca yönetim yetkisi olanlara görünür). Rolde `"yonetim": true` olan ya da `Admin` kaynağında `read` grant kuralı olan girer. `modify` olmayan salt okur.
+
+Sekmeler:
+
+- **Kurallar.** Qlik Sense güvenlik kurallarına benzer. Her kural: kaynak deseni (`*` joker), eylemler, etki (grant / deny), kime (kullanıcı, AD grubu, rol ya da herkes), etkin/pasif, açıklama.
+- **Roller.** Rol formu: seviye, palet grupları, ek/hariç bileşenler, okuma ve yazma klasörleri, bağlantılar, gönder / reload / silme / yönetim.
+- **Kullanıcılar ve AD grupları.** Kişi ya da grup başına rol işaretleme.
+- **Genel ayarlar.** Reload en fazla süre (`maxDakika`), önizleme sınırları, join koruması, otomatik aktarım. Rol / uygulama / kullanıcı katmanları JSON olarak.
+- **Etkin yetki (denetim).** "Bu kişi, grup ya da rol neler yapabilir" ve "bu kaynakta kim ne yapabilir" sorguları; her satırda sonucu belirleyen kural ya da rol yazılır. Kaydetmeden önce taslakla denenebilir.
+- **Değişiklik geçmişi.** Kim, ne zaman, ne değiştirdi (`data/yetki-degisiklik.jsonl`); her kayıttan önceki hal `data/yetki-yedek/` altında durur ve taslağa geri yüklenebilir.
+- **Ham JSON.** Tüm dosya.
+
+Kaydederken dosya doğrulanır (tanımsız rol, boş eylem, tekrar eden id vb.). Kaydeden yönetici kendi yönetim yetkisini kaldıramaz.
+
+Kaynak adları (İngilizce):
+
+| Kaynak | Anlamı | Eylemler |
+|---|---|---|
+| `Sources_*`, `Transform_*`, `Combine_*`, `Model_*`, `Output_*`, `Flow_*`, `Session_*`, `Patterns_*` | Palet grubu | read |
+| `Sources_LoadQvd` | Bileşen (paletten kalkar / eklenir) | read |
+| `Sources_LoadQvd_where` | Parametre: read deny = gizli, modify deny = kilitli | read, modify |
+| `Connection_<ad>` | Veri bağlantısı | read |
+| `App_<app id>` | Qlik uygulaması | publish, reload |
+| `Files_<klasör bağlantısı>` | lib:// klasörü | read, modify, delete |
+| `Preview` | Önizleme ve profil | execute |
+| `Admin` | Yönetim ekranı | read, modify |
+
+Karar sırası: önce daha belirli kaynak (joker dışı karakter sayısı), sonra daha belirli özne (kullanıcı > AD grubu > rol > herkes), ikisi de eşitse deny. Hiçbir kural uymazsa rol tanımı geçerlidir. Örnek: "herkes için `App_X` publish deny" + "yonetici rolü için `App_X` publish grant" → yalnızca yöneticiler gönderir.
+
+Gizli ya da kilitli parametre formda görünmez ya da 🔒 ile kilitli görünür, yeni bileşen bu değerle eklenir. Değer kuralda `deger` ile verilmezse bileşenin varsayılanıdır. Sunucu, script üretirken farklı değeri hata sayar (gönderim reddedilir).
+
+### Kontroller (reload'dan önce)
+
+- Döngü, bağlı olmayan giriş, aynı girişe iki tablo
+- Aynı tablo adını iki düğümün üretmesi (birleştirmek için ConcatTo)
+- Girişte olmayan alan (Transform, DropFields, RenameField)
+- `as` verilmemiş ifade, iki kez tanımlı alan, tırnak dışında `;`
+- Join: ortak alan yok (kartezyen), beklenen anahtardan farklı ya da çok alanlı anahtar
+- `ApplyMap('X')` kullanılıp X mapping'inin bağlı olmaması
+- Concat'te farklı alan setleri (bilgi)
+- Sonda iki tablo arasında birden çok ortak alan (sentetik anahtar)
+- Hiç "modelde kalsın" tablo olmaması
+
+### Lineage çıktısı
+
+Her alt rutin işlemden önce ve sonra tablonun alanlarını ve satır sayısını okur, `_Lineage` tablosuna bir
+satır yazar. Reload log'una da `##LIN <adım> BASLA/BITTI` işaretlerini bırakır. İfade metni QVD'ye
+yazılmaz; `$()` değişkenleri açılmış haliyle reload log'unda iki işaret arasında durur.
+`CALL LineageKapat` nihai modelin tablo/alan/kardinalite fotoğrafını alır ve iki QVD'yi yazar.
+
+| QVD | Alanlar |
+|---|---|
+| `Lineage_<app>.qvd` | `_lin_Adim, _lin_Islem, _lin_Hedef, _lin_Kaynak, _lin_KaynakAlanlar, _lin_OnceAlanlar, _lin_SonraAlanlar, _lin_OnceSatir, _lin_SonraSatir, _lin_BeklenenAnahtar, _lin_Zaman, _lin_Basla, _lin_Bitis, _lin_SureSn, _lin_Akis, _lin_Kullanici` |
+| `Model_<app>.qvd` | `_ms_Tablo, _ms_Alan, _ms_TabloSatir, _ms_Kardinalite, _ms_Zaman` |
+
+---
+
+## Geliştirme
+
+```bash
+npm run dev:server   # NestJS, ts-node, :3100
+npm run dev:web      # Vite, :5173 (/api -> :3100)
+npm test             # web: vitest (üretici + kontroller), server: jest (API + script birleştirme)
+npm run export-qvs   # qlik/ klasöründeki örnek script'leri yeniden üretir
+```
+
+```
+web/src/core/        akış modeli, şema yayılımı + kontroller (analyze.ts), script üretici (generate.ts),
+                     Lineage kütüphanesi (lineage-lib.ts — qlik/Lineage.qvs buradan üretilir)
+web/src/ui/          React Flow düğümü, palet, özellik paneli, script paneli, gönderme penceresi
+server/src/qlik/     enigma (gerçek) ve mock gateway, script birleştirme (ilk sekmeyi koru)
+server/src/api/      /api/health, /api/qlik/apps, /api/qlik/apps/:id/script, /api/qlik/deploy
+```
+
+`web/src/core` saf TypeScript'tir, React'e bağımlı değildir. İleride AI'ın akış JSON'u üretmesi ve
+sunucu tarafında doğrulama için aynen kullanılabilir.
+
+## Bilinen sınırlar / sonraki adımlar
+
+- Gerçek Qlik Sense'te denenmedi. Özellikle `SET vF = …` çok satırlı değişkenler, `vFmt` içindeki
+  `';'` ayraç ve Lineage kütüphanesi ilk denemede doğrulanmalı.
+- IncrementalLoad'daki `WHERE NOT Exists(anahtar)` tüm modele bakar; anahtar alanı daha önce başka tabloda
+  yüklendiyse sonuç bozulur (düğümde bilgi notu gösterilir).
+- Kaynak alanları QVD'lerde başlıktan okunabilir (v0.7); CSV/Excel ve DB şemasından okuma henüz yok.
+- `GetFolderItemsForConnection` / `GetFileTableFields` gerçek Engine'de denenmedi.
+- Ajan, QRS çağrıları, script log biçimi ve metadata servisi gerçek Qlik'te denenmedi.
+- Join korumasının ve preceding load katmanlarının gerçek Qlik'te denenmesi gerekiyor.
+- Akışlar sunucuda değil tarayıcıda/JSON dosyasında tutulur. Git/sunucu kaydı sonraki aşamada.
+- Kimlik doğrulama sunucunun önündeki proxy'ye bırakıldı (başlık). Doğrudan erişime kapatın; aksi halde başlık taklit edilebilir.
+- v0.3 bileşenlerinden gerçek Qlik'te doğrulanması gerekenler: BUFFER'ın preceding load ile yeri, `FROM_FIELD`
+  söz dizimi, `LET $(_qsd_ad) = …` ile değişken oluşturma, DQ'daki bilerek hata, Hierarchy parametre sırası.
+- Node tarafında Lineage QVD + reload log toplayıcısı (alan düzeyi graf) henüz yok.

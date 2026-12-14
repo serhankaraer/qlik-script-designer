@@ -1,0 +1,190 @@
+///$tab Tasarımcı
+// =====================================================================
+// Akış   : Çağrı ve olay (akış kontrolü örneği)
+// Üretim : qlik-script-designer, 2026-12-14 00:00:00
+// Bu bölüm tasarımcıdan üretilir. Elle değiştirmeyin; değişikliği akışta yapın.
+// =====================================================================
+LET vLinApp = 'CagriOlay';
+LET vLinDir = 'lib://Meta';
+LET vLinAkis = 'Çağrı ve olay (akış kontrolü örneği)';
+LET vLinKullanici = '';
+SET vLinBellek = 1;
+SET vLinBellekKatsayi = 1;
+$(Must_Include=lib://Meta/Lineage.qvs);
+
+// ── [1] Settings
+SET DateFormat='DD.MM.YYYY';
+SET DecimalSep=',';
+SET ThousandSep='.';
+
+// ── [2] SetVariable
+TRACE ##QSD env BASLA;
+SET vOrtam = PROD;
+TRACE ##QSD env BITTI;
+
+// ── [3] IfElse
+//    Üretimde tam veri
+IF '$(vOrtam)' = 'PROD' THEN
+  // ── [4] LoadQvd: Olay
+  TRACE ##QSD olayP BASLA;
+  SET vF =
+      OlayNo,
+      MusteriNo,
+      Date(Floor(Acilis)) as Tarih,
+      Oncelik;
+  CALL LoadQvd('Olay', 'lib://QVD/Olay.qvd');
+  TRACE ##QSD olayP BITTI;
+
+
+// ── [5] IfElse
+//    Test ortamında son 30 gün
+ELSE
+  // ── [6] LoadQvd: Olay
+  TRACE ##QSD olayT BASLA;
+  SET vF =
+      OlayNo,
+      MusteriNo,
+      Date(Floor(Acilis)) as Tarih,
+      Oncelik;
+  SET vW = WHERE Acilis >= Today() - 30;
+  CALL LoadQvd('Olay', 'lib://QVD/Olay.qvd');
+  TRACE ##QSD olayT BITTI;
+
+END IF
+
+// ── [7] ForEach
+FOR EACH vDosya IN FileList('lib://QVD/Aylik/Cagri_*.qvd')
+  // ── [8] LoadQvd: Cagri
+  TRACE ##QSD cagri BASLA;
+  SET vF =
+      CagriNo,
+      MusteriNo,
+      Date(Floor(Baslangic)) as Tarih,
+      Kanal,
+      Sure;
+  CALL LoadQvd('Cagri', '$(vDosya)');
+  TRACE ##QSD cagri BITTI;
+
+NEXT vDosya
+
+// ── [9] DataQualityCheck: Cagri
+TRACE ##QSD dq BASLA;
+CALL DQ('Cagri', 'satir', '', '>=', '1', 'durdur');
+CALL DQ('Cagri', 'null', 'MusteriNo', '<=', '0.05', 'durdur');
+CALL DQ('Cagri', 'tekil', 'CagriNo', '=', '0', 'durdur');
+TRACE ##QSD dq BITTI;
+
+// ── [10] LinkTable: Link
+TRACE ##QSD link BASLA;
+// fact: Olay
+SET vK = MusteriNo, Tarih;
+SET vLK =
+    MusteriNo & '|' & Tarih;
+CALL LinkAdd('Link', 'Olay', 'LinkKey');
+// fact: Cagri
+SET vK = MusteriNo, Tarih;
+SET vLK =
+    MusteriNo & '|' & Tarih;
+CALL LinkAdd('Link', 'Cagri', 'LinkKey');
+TRACE ##QSD link BITTI;
+
+// ── [11] StoreFile: Link
+TRACE ##QSD csv BASLA;
+SET vFmt = txt, delimiter is ';';
+CALL StoreAs('Link', 'lib://Cikti/Link.csv');
+TRACE ##QSD csv BITTI;
+
+// ── [12] LoadInline: Kanal
+TRACE ##QSD kanal BASLA;
+CALL _Basla('Kanal');
+[Kanal]: NoConcatenate LOAD * INLINE [
+Kanal, KanalAdi
+T, Telefon
+W, Web
+M, Mobil
+];
+CALL _Bitir('LoadInline', 'Kanal', 'inline');
+TRACE ##QSD kanal BITTI;
+
+// ── [13] ErrorMode
+//    Hedef dosyası yoksa reload devam eder
+LET vLinTry1 = Alt($(ScriptErrorCount), 0);
+SET ErrorMode = 0;
+  // ── [14] LoadFile: KanalHedef
+  TRACE ##QSD hedef BASLA;
+  SET vF =
+      Kanal,
+      HedefAdet;
+  SET vFmt = ooxml, embedded labels, table is [Hedef];
+  CALL LoadFile('KanalHedef', 'lib://Dosyalar/KanalHedef.xlsx');
+  TRACE ##QSD hedef BITTI;
+
+SET ErrorMode = 1;
+IF Alt($(ScriptErrorCount), 0) > $(vLinTry1) THEN
+    TRACE ##HATA Hedef dosyası okunamadı: $(ScriptErrorDetails);
+END IF
+
+// ── Kapanış: Lineage ve model fotoğrafı QVD olarak yazılır
+CALL LineageKapat;
+
+// ── Kolon lineage: her hedef kolonun kaynağı (tasarımcı akıştan hesapladı)
+[_KolonLineage]:
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'OlayNo' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Olay.qvd' as _kl_Kaynak, 'OlayNo' as _kl_KaynakKolon, '6' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'Oncelik' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Olay.qvd' as _kl_Kaynak, 'Oncelik' as _kl_KaynakKolon, '6' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'LinkKey' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Olay.qvd' as _kl_Kaynak, 'MusteriNo' as _kl_KaynakKolon, '4' as _kl_KaynakAdim, '[4] Date(Floor(Acilis)) as Tarih | [10] MusteriNo & ''|'' & Tarih as LinkKey (Olay)' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'LinkKey' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Olay.qvd' as _kl_Kaynak, 'Acilis' as _kl_KaynakKolon, '4' as _kl_KaynakAdim, '[4] Date(Floor(Acilis)) as Tarih | [10] MusteriNo & ''|'' & Tarih as LinkKey (Olay)' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Cagri' as _kl_Hedef, 'Cagri' as _kl_Tablo, 'CagriNo' as _kl_Kolon, 'qvd' as _kl_KaynakTur, '$' & '(vDosya)' as _kl_Kaynak, 'CagriNo' as _kl_KaynakKolon, '8' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Cagri' as _kl_Hedef, 'Cagri' as _kl_Tablo, 'Kanal' as _kl_Kolon, 'qvd' as _kl_KaynakTur, '$' & '(vDosya)' as _kl_Kaynak, 'Kanal' as _kl_KaynakKolon, '8' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Cagri' as _kl_Hedef, 'Cagri' as _kl_Tablo, 'Sure' as _kl_Kolon, 'qvd' as _kl_KaynakTur, '$' & '(vDosya)' as _kl_Kaynak, 'Sure' as _kl_KaynakKolon, '8' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Cagri' as _kl_Hedef, 'Cagri' as _kl_Tablo, 'LinkKey' as _kl_Kolon, 'qvd' as _kl_KaynakTur, '$' & '(vDosya)' as _kl_Kaynak, 'MusteriNo' as _kl_KaynakKolon, '8' as _kl_KaynakAdim, '[8] Date(Floor(Baslangic)) as Tarih | [10] MusteriNo & ''|'' & Tarih as LinkKey (Cagri)' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Cagri' as _kl_Hedef, 'Cagri' as _kl_Tablo, 'LinkKey' as _kl_Kolon, 'qvd' as _kl_KaynakTur, '$' & '(vDosya)' as _kl_Kaynak, 'Baslangic' as _kl_KaynakKolon, '8' as _kl_KaynakAdim, '[8] Date(Floor(Baslangic)) as Tarih | [10] MusteriNo & ''|'' & Tarih as LinkKey (Cagri)' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Link' as _kl_Hedef, 'Link' as _kl_Tablo, 'LinkKey' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Olay.qvd' as _kl_Kaynak, 'MusteriNo' as _kl_KaynakKolon, '4' as _kl_KaynakAdim, '[4] Date(Floor(Acilis)) as Tarih | [8] Date(Floor(Baslangic)) as Tarih | [10] Fact anahtarlarından LinkKey' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Link' as _kl_Hedef, 'Link' as _kl_Tablo, 'LinkKey' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Olay.qvd' as _kl_Kaynak, 'Acilis' as _kl_KaynakKolon, '4' as _kl_KaynakAdim, '[4] Date(Floor(Acilis)) as Tarih | [8] Date(Floor(Baslangic)) as Tarih | [10] Fact anahtarlarından LinkKey' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Link' as _kl_Hedef, 'Link' as _kl_Tablo, 'LinkKey' as _kl_Kolon, 'qvd' as _kl_KaynakTur, '$' & '(vDosya)' as _kl_Kaynak, 'MusteriNo' as _kl_KaynakKolon, '8' as _kl_KaynakAdim, '[4] Date(Floor(Acilis)) as Tarih | [8] Date(Floor(Baslangic)) as Tarih | [10] Fact anahtarlarından LinkKey' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Link' as _kl_Hedef, 'Link' as _kl_Tablo, 'LinkKey' as _kl_Kolon, 'qvd' as _kl_KaynakTur, '$' & '(vDosya)' as _kl_Kaynak, 'Baslangic' as _kl_KaynakKolon, '8' as _kl_KaynakAdim, '[4] Date(Floor(Acilis)) as Tarih | [8] Date(Floor(Baslangic)) as Tarih | [10] Fact anahtarlarından LinkKey' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Link' as _kl_Hedef, 'Link' as _kl_Tablo, 'MusteriNo' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Olay.qvd' as _kl_Kaynak, 'MusteriNo' as _kl_KaynakKolon, '4' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Link' as _kl_Hedef, 'Link' as _kl_Tablo, 'MusteriNo' as _kl_Kolon, 'qvd' as _kl_KaynakTur, '$' & '(vDosya)' as _kl_Kaynak, 'MusteriNo' as _kl_KaynakKolon, '8' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Link' as _kl_Hedef, 'Link' as _kl_Tablo, 'Tarih' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Olay.qvd' as _kl_Kaynak, 'Acilis' as _kl_KaynakKolon, '4' as _kl_KaynakAdim, '[4] Date(Floor(Acilis)) as Tarih | [8] Date(Floor(Baslangic)) as Tarih' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Link' as _kl_Hedef, 'Link' as _kl_Tablo, 'Tarih' as _kl_Kolon, 'qvd' as _kl_KaynakTur, '$' & '(vDosya)' as _kl_Kaynak, 'Baslangic' as _kl_KaynakKolon, '8' as _kl_KaynakAdim, '[4] Date(Floor(Acilis)) as Tarih | [8] Date(Floor(Baslangic)) as Tarih' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Kanal' as _kl_Hedef, 'Kanal' as _kl_Tablo, 'Kanal' as _kl_Kolon, 'inline' as _kl_KaynakTur, 'INLINE' as _kl_Kaynak, 'Kanal' as _kl_KaynakKolon, '12' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Kanal' as _kl_Hedef, 'Kanal' as _kl_Tablo, 'KanalAdi' as _kl_Kolon, 'inline' as _kl_KaynakTur, 'INLINE' as _kl_Kaynak, 'KanalAdi' as _kl_KaynakKolon, '12' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'KanalHedef' as _kl_Hedef, 'KanalHedef' as _kl_Tablo, 'Kanal' as _kl_Kolon, 'dosya' as _kl_KaynakTur, 'lib://Dosyalar/KanalHedef.xlsx' as _kl_Kaynak, 'Kanal' as _kl_KaynakKolon, '14' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'KanalHedef' as _kl_Hedef, 'KanalHedef' as _kl_Tablo, 'HedefAdet' as _kl_Kolon, 'dosya' as _kl_KaynakTur, 'lib://Dosyalar/KanalHedef.xlsx' as _kl_Kaynak, 'HedefAdet' as _kl_KaynakKolon, '14' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'dosya' as _kl_HedefTur, 'lib://Cikti/Link.csv' as _kl_Hedef, 'Link' as _kl_Tablo, 'LinkKey' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Olay.qvd' as _kl_Kaynak, 'MusteriNo' as _kl_KaynakKolon, '4' as _kl_KaynakAdim, '[4] Date(Floor(Acilis)) as Tarih | [8] Date(Floor(Baslangic)) as Tarih | [10] Fact anahtarlarından LinkKey' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'dosya' as _kl_HedefTur, 'lib://Cikti/Link.csv' as _kl_Hedef, 'Link' as _kl_Tablo, 'LinkKey' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Olay.qvd' as _kl_Kaynak, 'Acilis' as _kl_KaynakKolon, '4' as _kl_KaynakAdim, '[4] Date(Floor(Acilis)) as Tarih | [8] Date(Floor(Baslangic)) as Tarih | [10] Fact anahtarlarından LinkKey' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'dosya' as _kl_HedefTur, 'lib://Cikti/Link.csv' as _kl_Hedef, 'Link' as _kl_Tablo, 'LinkKey' as _kl_Kolon, 'qvd' as _kl_KaynakTur, '$' & '(vDosya)' as _kl_Kaynak, 'MusteriNo' as _kl_KaynakKolon, '8' as _kl_KaynakAdim, '[4] Date(Floor(Acilis)) as Tarih | [8] Date(Floor(Baslangic)) as Tarih | [10] Fact anahtarlarından LinkKey' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'dosya' as _kl_HedefTur, 'lib://Cikti/Link.csv' as _kl_Hedef, 'Link' as _kl_Tablo, 'LinkKey' as _kl_Kolon, 'qvd' as _kl_KaynakTur, '$' & '(vDosya)' as _kl_Kaynak, 'Baslangic' as _kl_KaynakKolon, '8' as _kl_KaynakAdim, '[4] Date(Floor(Acilis)) as Tarih | [8] Date(Floor(Baslangic)) as Tarih | [10] Fact anahtarlarından LinkKey' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'dosya' as _kl_HedefTur, 'lib://Cikti/Link.csv' as _kl_Hedef, 'Link' as _kl_Tablo, 'MusteriNo' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Olay.qvd' as _kl_Kaynak, 'MusteriNo' as _kl_KaynakKolon, '4' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'dosya' as _kl_HedefTur, 'lib://Cikti/Link.csv' as _kl_Hedef, 'Link' as _kl_Tablo, 'MusteriNo' as _kl_Kolon, 'qvd' as _kl_KaynakTur, '$' & '(vDosya)' as _kl_Kaynak, 'MusteriNo' as _kl_KaynakKolon, '8' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'dosya' as _kl_HedefTur, 'lib://Cikti/Link.csv' as _kl_Hedef, 'Link' as _kl_Tablo, 'Tarih' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Olay.qvd' as _kl_Kaynak, 'Acilis' as _kl_KaynakKolon, '4' as _kl_KaynakAdim, '[4] Date(Floor(Acilis)) as Tarih | [8] Date(Floor(Baslangic)) as Tarih' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'dosya' as _kl_HedefTur, 'lib://Cikti/Link.csv' as _kl_Hedef, 'Link' as _kl_Tablo, 'Tarih' as _kl_Kolon, 'qvd' as _kl_KaynakTur, '$' & '(vDosya)' as _kl_Kaynak, 'Baslangic' as _kl_KaynakKolon, '8' as _kl_KaynakAdim, '[4] Date(Floor(Acilis)) as Tarih | [8] Date(Floor(Baslangic)) as Tarih' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+STORE [_KolonLineage] INTO [$(vLinDir)/KolonLineage_$(vLinApp).qvd] (qvd);
+DROP TABLE [_KolonLineage];

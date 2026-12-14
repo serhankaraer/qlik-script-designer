@@ -1,0 +1,379 @@
+{
+  "version": 1,
+  "name": "Olay yönetimi (gelişmiş örnek)",
+  "settings": {
+    "appName": "OlayYonetimi",
+    "libraryMode": "include",
+    "includePath": "lib://Meta/Lineage.qvs",
+    "linDir": "lib://Meta"
+  },
+  "nodes": [
+    {
+      "id": "var",
+      "kind": "setVariable",
+      "position": {
+        "x": 40,
+        "y": -120
+      },
+      "data": {
+        "name": "vYukleBaslangic",
+        "mode": "LET",
+        "value": "MakeDate(2025, 1, 1)"
+      },
+      "note": "Analiz başlangıç tarihi"
+    },
+    {
+      "id": "olay",
+      "kind": "incrementalLoad",
+      "position": {
+        "x": 40,
+        "y": 40
+      },
+      "data": {
+        "table": "Olay_Ham",
+        "connection": "ITSM",
+        "sourceLabel": "ITSM.DBO.INCIDENT",
+        "sql": "SELECT * FROM DBO.INCIDENT\nWHERE UPDATED_AT > '$(vLinSonTarihMetin)'",
+        "keySql": "SELECT INCIDENT_ID FROM DBO.INCIDENT",
+        "fields": "INCIDENT_ID as OlayNo\nTITLE as Baslik\nSOURCE_SYSTEM as Kaynak\nTEAM_ID as KaynakTakimId\nDate(Floor(OPENED_AT)) as AcilisTarihi\nUPDATED_AT as GuncellemeTarihi\nRESOLVE_HOURS as CozumSuresiSaat",
+        "qvdPath": "lib://QVD/Olay.qvd",
+        "keyField": "OlayNo",
+        "dateField": "GuncellemeTarihi",
+        "mode": "upsertDelete",
+        "keep": false
+      },
+      "note": "Sadece yeni/değişen olaylar; silinenler anahtar SQL ile düşer"
+    },
+    {
+      "id": "jt",
+      "kind": "loadQvd",
+      "position": {
+        "x": 40,
+        "y": 300
+      },
+      "data": {
+        "table": "Jira_Takim",
+        "path": "lib://QVD/Jira_Team.qvd",
+        "fields": "TeamId\nTeamName",
+        "where": "",
+        "keep": false
+      }
+    },
+    {
+      "id": "tt",
+      "kind": "loadFolder",
+      "position": {
+        "x": 40,
+        "y": 440
+      },
+      "data": {
+        "table": "TFS_Takim",
+        "folder": "lib://QVD/TFS_Area",
+        "pattern": "*.qvd",
+        "format": "qvd",
+        "delimiter": ";",
+        "sheet": "Sheet1",
+        "header": true,
+        "fields": "AreaPath\nAreaName",
+        "where": "",
+        "fileField": "KaynakDosya",
+        "keep": false
+      },
+      "note": "Her proje koleksiyonu ayrı QVD"
+    },
+    {
+      "id": "tmap",
+      "kind": "loadMap",
+      "position": {
+        "x": 40,
+        "y": 620
+      },
+      "data": {
+        "mapName": "TakimMap",
+        "path": "lib://Meta/Takim_Esleme.qvd",
+        "format": "qvd",
+        "delimiter": ";",
+        "sheet": "Sheet1",
+        "header": true,
+        "fields": "Kaynak & '|' & KaynakTakimId as Anahtar\nTakimKodu",
+        "where": ""
+      },
+      "note": "Steward onaylı eşleme"
+    },
+    {
+      "id": "takim",
+      "kind": "conformedDim",
+      "position": {
+        "x": 340,
+        "y": 420
+      },
+      "data": {
+        "table": "Takim",
+        "sources": "Jira_Takim | Jira | TeamId | TeamName\nTFS_Takim | TFS | AreaPath | AreaName",
+        "keyField": "TakimKey",
+        "sourceField": "TakimKaynak",
+        "idField": "TakimKaynakId",
+        "nameField": "TakimKaynakAdi",
+        "codeField": "TakimKodu",
+        "mapName": "",
+        "keep": true
+      },
+      "note": "Ortak takım boyutu"
+    },
+    {
+      "id": "key",
+      "kind": "autoNumberKey",
+      "position": {
+        "x": 340,
+        "y": 40
+      },
+      "data": {
+        "table": "Olay_Key",
+        "keyName": "TakimKey",
+        "parts": "Kaynak\nKaynakTakimId",
+        "separator": "|",
+        "autoNumber": false,
+        "keep": false
+      }
+    },
+    {
+      "id": "filt",
+      "kind": "filterExists",
+      "position": {
+        "x": 620,
+        "y": 120
+      },
+      "data": {
+        "table": "Olay",
+        "field": "TakimKey",
+        "refField": "TakimKey",
+        "negate": false,
+        "keep": false
+      },
+      "note": "Sadece tanımlı takımların olayları"
+    },
+    {
+      "id": "cmt",
+      "kind": "commentField",
+      "position": {
+        "x": 900,
+        "y": 120
+      },
+      "data": {
+        "comments": "OlayNo => label=Olay no; role=key\nCozumSuresiSaat => label=Çözüm süresi (saat); syn=çözüm süresi,süre; role=measure; agg=avg\nAcilisTarihi => label=Açılış tarihi; role=date",
+        "keep": true
+      }
+    },
+    {
+      "id": "sla",
+      "kind": "loadQvd",
+      "position": {
+        "x": 620,
+        "y": -120
+      },
+      "data": {
+        "table": "SLA",
+        "path": "lib://QVD/SLA_Donem.qvd",
+        "fields": "SLA_Baslangic\nSLA_Bitis\nHedefSaat",
+        "where": "",
+        "keep": false
+      }
+    },
+    {
+      "id": "im",
+      "kind": "intervalMatch",
+      "position": {
+        "x": 900,
+        "y": -60
+      },
+      "data": {
+        "table": "SLA_Kopru",
+        "dateField": "AcilisTarihi",
+        "startField": "SLA_Baslangic",
+        "endField": "SLA_Bitis",
+        "keyFields": "",
+        "keep": false
+      }
+    },
+    {
+      "id": "slaj",
+      "kind": "join",
+      "position": {
+        "x": 1180,
+        "y": -120
+      },
+      "data": {
+        "joinType": "Left",
+        "expectedKey": "SLA_Baslangic, SLA_Bitis",
+        "keep": true
+      },
+      "note": "Köprüyü SLA tablosuna kat"
+    },
+    {
+      "id": "cal",
+      "kind": "masterCalendar",
+      "position": {
+        "x": 1180,
+        "y": 120
+      },
+      "data": {
+        "table": "Takvim",
+        "dateField": "AcilisTarihi",
+        "prefix": "",
+        "keep": true
+      }
+    },
+    {
+      "id": "agg",
+      "kind": "aggregate",
+      "position": {
+        "x": 1180,
+        "y": 300
+      },
+      "data": {
+        "table": "TakimOzet",
+        "groupBy": "TakimKey",
+        "fields": "Count(OlayNo) as OlaySayisi\nAvg(CozumSuresiSaat) as OrtCozumSaat",
+        "where": "",
+        "keep": true
+      }
+    },
+    {
+      "id": "bg",
+      "kind": "loadFile",
+      "position": {
+        "x": 620,
+        "y": 620
+      },
+      "data": {
+        "table": "Butce_Genis",
+        "path": "lib://Dosyalar/Butce.xlsx",
+        "format": "xlsx",
+        "delimiter": ";",
+        "sheet": "Butce",
+        "header": true,
+        "fields": "TakimKodu\nOcak\nSubat\nMart",
+        "where": "",
+        "keep": false
+      }
+    },
+    {
+      "id": "ct",
+      "kind": "crosstable",
+      "position": {
+        "x": 900,
+        "y": 620
+      },
+      "data": {
+        "table": "Butce",
+        "qualifiers": "TakimKodu",
+        "columns": "",
+        "attributeField": "ButceAy",
+        "valueField": "ButceTutar",
+        "keep": true
+      }
+    },
+    {
+      "id": "dict",
+      "kind": "applyDictionary",
+      "position": {
+        "x": 1180,
+        "y": 620
+      },
+      "data": {
+        "path": "lib://Meta/Sozluk.qvd",
+        "fieldColumn": "AlanAdi",
+        "commentColumn": "Yorum",
+        "tagColumn": "",
+        "where": "App = 'OlayYonetimi'"
+      },
+      "note": "Script sonunda çalışır"
+    }
+  ],
+  "edges": [
+    {
+      "id": "a1",
+      "source": "olay",
+      "target": "key",
+      "targetHandle": "in"
+    },
+    {
+      "id": "a2",
+      "source": "jt",
+      "target": "takim",
+      "targetHandle": "in"
+    },
+    {
+      "id": "a3",
+      "source": "tt",
+      "target": "takim",
+      "targetHandle": "in"
+    },
+    {
+      "id": "a4",
+      "source": "tmap",
+      "target": "takim",
+      "targetHandle": "map"
+    },
+    {
+      "id": "a5",
+      "source": "key",
+      "target": "filt",
+      "targetHandle": "in"
+    },
+    {
+      "id": "a6",
+      "source": "takim",
+      "target": "filt",
+      "targetHandle": "ref"
+    },
+    {
+      "id": "a7",
+      "source": "filt",
+      "target": "cmt",
+      "targetHandle": "in"
+    },
+    {
+      "id": "a8",
+      "source": "cmt",
+      "target": "im",
+      "targetHandle": "in"
+    },
+    {
+      "id": "a9",
+      "source": "sla",
+      "target": "im",
+      "targetHandle": "kaynak"
+    },
+    {
+      "id": "a10",
+      "source": "sla",
+      "target": "slaj",
+      "targetHandle": "hedef"
+    },
+    {
+      "id": "a11",
+      "source": "im",
+      "target": "slaj",
+      "targetHandle": "kaynak"
+    },
+    {
+      "id": "a12",
+      "source": "cmt",
+      "target": "cal",
+      "targetHandle": "in"
+    },
+    {
+      "id": "a13",
+      "source": "cmt",
+      "target": "agg",
+      "targetHandle": "in"
+    },
+    {
+      "id": "a14",
+      "source": "bg",
+      "target": "ct",
+      "targetHandle": "in"
+    }
+  ]
+}

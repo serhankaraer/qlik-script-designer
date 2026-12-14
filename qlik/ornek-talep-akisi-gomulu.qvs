@@ -1,0 +1,830 @@
+///$tab Tasarımcı
+// =====================================================================
+// Akış   : Teknoloji talepleri
+// Üretim : qlik-script-designer, 2026-12-14 00:00:00
+// Bu bölüm tasarımcıdan üretilir. Elle değiştirmeyin; değişikliği akışta yapın.
+// =====================================================================
+LET vLinApp = 'TeknolojiDashboard';
+LET vLinDir = 'lib://Meta';
+LET vLinAkis = 'Teknoloji talepleri';
+LET vLinKullanici = '';
+SET vLinBellek = 1;
+SET vLinBellekKatsayi = 1;
+// Lineage kütüphanesi bu script'e gömülü (aşağıdaki Lineage sekmesi).
+///$tab Lineage
+// =====================================================================
+// Lineage.qvs  -  qlik-script-designer lineage alt rutinleri (v0.4)
+// Kullanım:  LET vLinApp = 'UygulamaAdi';  LET vLinDir = 'lib://Meta';
+//            ardından bu dosyayı Must_Include ile ekleyin (lib://Meta/Lineage.qvs)
+//            ... CALL LoadQvd(...) ...
+//            CALL LineageKapat;
+// =====================================================================
+IF Len('$(vLinDir)') = 0 THEN
+  LET vLinDir = 'lib://Meta';
+END IF
+IF Len('$(vLinApp)') = 0 THEN
+  LET vLinApp = DocumentName();
+END IF
+IF Len('$(vLinBellek)') = 0 THEN
+  SET vLinBellek = 1;
+END IF
+IF Len('$(vLinBellekKatsayi)') = 0 THEN
+  SET vLinBellekKatsayi = 1;
+END IF
+LET vLinBellekBayt = 0;
+LET vLinAdim = 0;
+SET vW = ;
+SET vPre = ;
+SET vPL = ;
+SET vJMax = 100000000;
+SET vJBuyume = 2;
+SET vJOrtusme = 0;
+SET vJStrateji = ikisi;
+SET vJEylem = durdur;
+SET vJCapraz = 0;
+SET vMod = ;
+SET vWhile = ;
+SET vOrder = ;
+SET vSF = ;
+
+[_Lineage]:
+LOAD * INLINE [
+_lin_App, _lin_Adim, _lin_Islem, _lin_Hedef, _lin_Kaynak, _lin_KaynakAlanlar, _lin_OnceAlanlar, _lin_SonraAlanlar, _lin_OnceSatir, _lin_SonraSatir, _lin_BeklenenAnahtar, _lin_Zaman, _lin_Basla, _lin_Bitis, _lin_SureSn, _lin_Akis, _lin_Kullanici, _lin_BellekTahminMB, _lin_BellekMB, _lin_BellekKatsayi
+];
+
+// --- yardımcılar ------------------------------------------------------
+SUB _Alanlar(pTablo)
+  // sonucu vLinAlan değişkenine yazar:  |A|B|C
+  SET vLinAlan = ;
+  IF not IsNull(TableNumber('$(pTablo)')) THEN
+    FOR _i = 1 TO NoOfFields('$(pTablo)')
+      LET vLinAlan = '$(vLinAlan)|' & FieldName($(_i), '$(pTablo)');
+    NEXT
+  END IF
+END SUB
+
+SUB _Basla(pHedef)
+  LET vLinAdim = $(vLinAdim) + 1;
+  CALL _Alanlar('$(pHedef)');
+  LET vLinOnce = '$(vLinAlan)';
+  LET vLinOnceSatir = Alt(NoOfRows('$(pHedef)'), 0);
+  LET vLinBasla = Num(Now(1), '0.##########', '.', '');
+  SET vLinKaynakAlan = ;
+  SET vLinAnahtar = ;
+  TRACE ##LIN $(vLinAdim) BASLA;
+END SUB
+
+// Modelin o ana kadarki bellek tahmini (bayt), kümülatif: tüm tablolar.
+// Veri tablosu: satır x alan başına ceil(log2(tekil+1)) bit; sembol tablosu: tekil x (ortalama uzunluk + 8, sayıysa +8).
+// Ortalama uzunluk 3 örnek değerden (ilk, orta, son) alınır. Tahmindir; reload sonrası gerçek boyutla kalibre edilir.
+// "_" ile başlayan tablolar (lineage tabloları) sayılmaz. vLinBellek=0 ise hesaplanmaz.
+SUB _Bellek
+  IF '$(vLinBellek)' <> '1' THEN
+    EXIT SUB;
+  END IF
+  LET vLinBellekBayt = 0;
+  FOR _qbi = 0 TO NoOfTables() - 1
+    LET _qbt = TableName($(_qbi));
+    IF Left('$(_qbt)', 1) <> '_' THEN
+      LET _qbr = NoOfRows('$(_qbt)');
+      LET _qbbit = 0;
+      LET _qbsym = 0;
+      FOR _qbj = 1 TO NoOfFields('$(_qbt)')
+        LET _qbf = FieldName($(_qbj), '$(_qbt)');
+        LET _qbd = FieldValueCount('$(_qbf)');
+        LET _qbbit = Num($(_qbbit) + Ceil(Log($(_qbd) + 1) / Log(2)), '0', '.', '');
+        LET _qbl = Num(Round((Len(FieldValue('$(_qbf)', 1)) + Len(FieldValue('$(_qbf)', Ceil($(_qbd) / 2))) + Len(FieldValue('$(_qbf)', $(_qbd)))) / 3), '0', '.', '');
+        LET _qbn = If(IsNum(FieldValue('$(_qbf)', 1)), 8, 0);
+        LET _qbsym = Num($(_qbsym) + $(_qbd) * ($(_qbl) + 8 + $(_qbn)), '0', '.', '');
+      NEXT _qbj
+      LET vLinBellekBayt = Num($(vLinBellekBayt) + Ceil($(_qbr) * $(_qbbit) / 8) + $(_qbsym), '0', '.', '');
+    END IF
+  NEXT _qbi
+  SET _qbi = ;
+  SET _qbj = ;
+  SET _qbt = ;
+  SET _qbr = ;
+  SET _qbbit = ;
+  SET _qbsym = ;
+  SET _qbf = ;
+  SET _qbd = ;
+  SET _qbl = ;
+  SET _qbn = ;
+  TRACE ##BEL $(vLinAdim) $(vLinBellekBayt);
+END SUB
+
+SUB _Bitir(pIslem, pHedef, pKaynak)
+  LET vLinBitis = Num(Now(1), '0.##########', '.', '');
+  CALL _Alanlar('$(pHedef)');
+  LET vLinSonraSatir = Alt(NoOfRows('$(pHedef)'), 0);
+  CALL _Bellek;
+  Concatenate([_Lineage]) LOAD
+    '$(vLinApp)'          as _lin_App,
+    $(vLinAdim)           as _lin_Adim,
+    '$(pIslem)'           as _lin_Islem,
+    '$(pHedef)'           as _lin_Hedef,
+    '$(pKaynak)'          as _lin_Kaynak,
+    '$(vLinKaynakAlan)'   as _lin_KaynakAlanlar,
+    '$(vLinOnce)'         as _lin_OnceAlanlar,
+    '$(vLinAlan)'         as _lin_SonraAlanlar,
+    $(vLinOnceSatir)      as _lin_OnceSatir,
+    $(vLinSonraSatir)     as _lin_SonraSatir,
+    '$(vLinAnahtar)'      as _lin_BeklenenAnahtar,
+    Now()                 as _lin_Zaman,
+    Timestamp($(vLinBasla)) as _lin_Basla,
+    Timestamp($(vLinBitis)) as _lin_Bitis,
+    Round(($(vLinBitis) - $(vLinBasla)) * 86400, 0.001) as _lin_SureSn,
+    '$(vLinAkis)'         as _lin_Akis,
+    '$(vLinKullanici)'    as _lin_Kullanici,
+    Round($(vLinBellekBayt) / 1048576, 0.01) as _lin_BellekTahminMB,
+    Round($(vLinBellekBayt) * $(vLinBellekKatsayi) / 1048576, 0.01) as _lin_BellekMB,
+    $(vLinBellekKatsayi)  as _lin_BellekKatsayi
+  AutoGenerate 1;
+  TRACE ##LIN $(vLinAdim) BITTI;
+END SUB
+
+SUB _KaynakAlanlari(pKaynakTablo)
+  CALL _Alanlar('$(pKaynakTablo)');
+  LET vLinKaynakAlanTmp = '$(vLinAlan)';
+END SUB
+
+// --- yükleme ----------------------------------------------------------
+SUB LoadQvd(pHedef, pDosya)
+  // vF: alan listesi, vW: WHERE ... (opsiyonel)
+  CALL _Basla('$(pHedef)');
+  IF IsNull(TableNumber('$(pHedef)')) THEN
+    [$(pHedef)]: NoConcatenate $(vPL) LOAD $(vF) FROM [$(pDosya)] (qvd) $(vW);
+  ELSE
+    Concatenate([$(pHedef)]) $(vPL) LOAD $(vF) FROM [$(pDosya)] (qvd) $(vW);
+  END IF
+  CALL _Bitir('LoadQvd', '$(pHedef)', '$(pDosya)');
+  SET vW = ;
+  SET vPL = ;
+END SUB
+
+SUB LoadFile(pHedef, pDosya)
+  // vF: alan listesi, vFmt: dosya biçimi (ör. txt, utf8, embedded labels, delimiter is ';'), vW: WHERE ...
+  CALL _Basla('$(pHedef)');
+  IF IsNull(TableNumber('$(pHedef)')) THEN
+    [$(pHedef)]: NoConcatenate $(vPL) LOAD $(vF) FROM [$(pDosya)] ($(vFmt)) $(vW);
+  ELSE
+    Concatenate([$(pHedef)]) $(vPL) LOAD $(vF) FROM [$(pDosya)] ($(vFmt)) $(vW);
+  END IF
+  CALL _Bitir('LoadFile', '$(pHedef)', '$(pDosya)');
+  SET vW = ;
+  SET vPL = ;
+END SUB
+
+SUB LoadFolder(pHedef, pKlasor, pDesen)
+  // Klasördeki her dosya ayrı lineage adımı olarak yüklenir. vF, vFmt, vW kullanılır.
+  FOR EACH _qsd_dosya IN FileList('$(pKlasor)/$(pDesen)')
+    CALL _Basla('$(pHedef)');
+    IF IsNull(TableNumber('$(pHedef)')) THEN
+      [$(pHedef)]: NoConcatenate $(vPL) LOAD $(vF) FROM [$(_qsd_dosya)] ($(vFmt)) $(vW);
+    ELSE
+      Concatenate([$(pHedef)]) $(vPL) LOAD $(vF) FROM [$(_qsd_dosya)] ($(vFmt)) $(vW);
+    END IF
+    CALL _Bitir('LoadFolder', '$(pHedef)', '$(_qsd_dosya)');
+  NEXT
+  IF IsNull(TableNumber('$(pHedef)')) THEN
+    TRACE ##LIN UYARI: $(pKlasor)/$(pDesen) için dosya bulunamadı;
+  END IF
+  SET vW = ;
+  SET vPL = ;
+END SUB
+
+SUB LoadSQLAs(pIslem, pHedef, pKaynak, pBuffer)
+  // Önce LIB CONNECT TO yapılmış olmalı. vF: preceding load alanları, vSQL: SELECT ...
+  // pBuffer: 'Buffer' ya da ''. Tablo varsa üstüne eklenir (döngüde kullanılabilir).
+  CALL _Basla('$(pHedef)');
+  IF IsNull(TableNumber('$(pHedef)')) THEN
+    [$(pHedef)]: NoConcatenate $(vPL) LOAD $(vF); $(pBuffer) SQL $(vSQL);
+  ELSE
+    Concatenate([$(pHedef)]) $(vPL) LOAD $(vF); $(pBuffer) SQL $(vSQL);
+  END IF
+  CALL _Bitir('$(pIslem)', '$(pHedef)', '$(pKaynak)');
+  SET vPL = ;
+END SUB
+
+SUB LoadSQL(pHedef, pKaynak)
+  CALL LoadSQLAs('LoadSQL', '$(pHedef)', '$(pKaynak)', '');
+END SUB
+
+SUB AutoGen(pHedef, pAdet)
+  // vF: ifadeler (RecNo(), IterNo() ...), vWhile: WHILE ... (opsiyonel)
+  CALL _Basla('$(pHedef)');
+  IF IsNull(TableNumber('$(pHedef)')) THEN
+    [$(pHedef)]: NoConcatenate LOAD $(vF) AutoGenerate $(pAdet) $(vWhile);
+  ELSE
+    Concatenate([$(pHedef)]) LOAD $(vF) AutoGenerate $(pAdet) $(vWhile);
+  END IF
+  CALL _Bitir('AutoGenerate', '$(pHedef)', '$(pAdet) satır');
+  SET vWhile = ;
+END SUB
+
+SUB LoadFromField(pHedef, pKaynakTablo, pAlan)
+  // Alan içindeki metni (JSON/XML/CSV) tablo olarak açar. vF, vFmt
+  CALL _Basla('$(pHedef)');
+  [$(pHedef)]: NoConcatenate LOAD $(vF) FROM_FIELD ($(pKaynakTablo), $(pAlan)) ($(vFmt));
+  CALL _Bitir('LoadFromField', '$(pHedef)', '$(pKaynakTablo).$(pAlan)');
+END SUB
+
+SUB LoadMap(pMap, pDosya)
+  // Mapping tablosu modelde görünmez; vF iki alan (anahtar, değer), vFmt dosya biçimi
+  CALL _Basla('$(pMap)');
+  [$(pMap)]: MAPPING LOAD $(vF) FROM [$(pDosya)] ($(vFmt)) $(vW);
+  CALL _Bitir('Mapping', '$(pMap)', '$(pDosya)');
+  SET vW = ;
+END SUB
+
+// --- dönüştürme -------------------------------------------------------
+SUB TransformAs(pIslem, pHedef, pKaynakTablo)
+  // Transform ile aynı; lineage'a farklı işlem adı yazar (ör. AutoNumberKey)
+  CALL _KaynakAlanlari('$(pKaynakTablo)');
+  CALL _Basla('$(pHedef)');
+  LET vLinKaynakAlan = '$(vLinKaynakAlanTmp)';
+  [$(pHedef)]: NoConcatenate $(vPL) LOAD $(vF) RESIDENT [$(pKaynakTablo)] $(vW);
+  CALL _Bitir('$(pIslem)', '$(pHedef)', '$(pKaynakTablo)');
+  SET vW = ;
+  SET vPL = ;
+END SUB
+
+SUB Transform(pHedef, pKaynakTablo)
+  CALL TransformAs('Transform', '$(pHedef)', '$(pKaynakTablo)');
+END SUB
+
+SUB Aggregate(pHedef, pKaynakTablo)
+  // vF: grup alanları + toplama ifadeleri, vG: GROUP BY alanları, vW: WHERE ...
+  CALL _KaynakAlanlari('$(pKaynakTablo)');
+  CALL _Basla('$(pHedef)');
+  LET vLinKaynakAlan = '$(vLinKaynakAlanTmp)';
+  IF Len('$(vG)') > 0 THEN
+    [$(pHedef)]: NoConcatenate $(vPL) LOAD $(vF) RESIDENT [$(pKaynakTablo)] $(vW) GROUP BY $(vG);
+  ELSE
+    [$(pHedef)]: NoConcatenate $(vPL) LOAD $(vF) RESIDENT [$(pKaynakTablo)] $(vW);
+  END IF
+  CALL _Bitir('Aggregate', '$(pHedef)', '$(pKaynakTablo)');
+  SET vW = ;
+  SET vPL = ;
+END SUB
+
+SUB Crosstable(pHedef, pKaynakTablo, pOzellik, pDeger, pN)
+  // vF: önce pN adet niteleyici alan, sonra çevrilecek kolonlar
+  CALL _KaynakAlanlari('$(pKaynakTablo)');
+  CALL _Basla('$(pHedef)');
+  LET vLinKaynakAlan = '$(vLinKaynakAlanTmp)';
+  [$(pHedef)]: CROSSTABLE([$(pOzellik)], [$(pDeger)], $(pN)) LOAD $(vF) RESIDENT [$(pKaynakTablo)];
+  CALL _Bitir('Crosstable', '$(pHedef)', '$(pKaynakTablo)');
+END SUB
+
+SUB FilterExists(pHedef, pKaynakTablo, pRefTablo, pAlan, pRefAlan, pNot)
+  // pNot: 'Not' ya da ''. Referans değerler geçici, benzersiz adlı bir alana alınır;
+  // böylece Exists kaynak tablonun kendi değerlerini görmez.
+  CALL _KaynakAlanlari('$(pKaynakTablo)');
+  CALL _Basla('$(pHedef)');
+  LET vLinKaynakAlan = '$(vLinKaynakAlanTmp)';
+  [_qsd_exists]: LOAD DISTINCT [$(pRefAlan)] as [_qsd_exists_key] RESIDENT [$(pRefTablo)];
+  [$(pHedef)]: NoConcatenate LOAD * RESIDENT [$(pKaynakTablo)] WHERE $(pNot) Exists([_qsd_exists_key], [$(pAlan)]);
+  DROP TABLE [_qsd_exists];
+  CALL _Bitir('FilterExists', '$(pHedef)', '$(pKaynakTablo) / ref: $(pRefTablo).$(pRefAlan)');
+END SUB
+
+SUB IntervalMatch(pHedef, pAralikTablo)
+  // vIM: tarih alanı (+ anahtarlar), vF: başlangıç, bitiş (+ anahtarlar)
+  CALL _KaynakAlanlari('$(pAralikTablo)');
+  CALL _Basla('$(pHedef)');
+  LET vLinKaynakAlan = '$(vLinKaynakAlanTmp)';
+  [$(pHedef)]: IntervalMatch($(vIM)) LOAD $(vF) RESIDENT [$(pAralikTablo)];
+  CALL _Bitir('IntervalMatch', '$(pHedef)', '$(pAralikTablo)');
+END SUB
+
+SUB _JoinKontrol(pHedef, pKaynakTablo, pTur)
+  // Join'den önce sonucu kesin hesaplar: ortak anahtar başına satır sayıları çarpılıp toplanır.
+  // vJStrateji: sinir | buyume | ikisi ; vJMax: en çok sonuç satırı ; vJBuyume: sonuç / hedef satır oranı sınırı
+  // vJOrtusme: eşleşen hedef satır payı alt sınırı (0 = kapalı) ; sonuç vJSorun (boşsa sorun yok)
+  SET vJSorun = ;
+  SET vJK = ;
+  FOR _jk_i = 1 TO NoOfFields('$(pKaynakTablo)')
+    LET _jk_f = FieldName($(_jk_i), '$(pKaynakTablo)');
+    IF FieldNumber('$(_jk_f)', '$(pHedef)') > 0 THEN
+      IF Len('$(vJK)') > 0 THEN
+        LET vJK = '$(vJK)' & ' & Chr(124) & ' & '[$(_jk_f)]';
+      ELSE
+        LET vJK = '[$(_jk_f)]';
+      END IF
+    END IF
+  NEXT
+  LET vJnH = NoOfRows('$(pHedef)');
+  LET vJnK = NoOfRows('$(pKaynakTablo)');
+  IF Len('$(vJK)') = 0 or $(vJCapraz) = 1 THEN
+    // Çapraz join: kasıtlıysa yalnızca toplam satır sınırına bakılır
+    LET vJBeklenen = $(vJnH) * $(vJnK);
+    TRACE ##JOIN çapraz [$(pHedef)] x [$(pKaynakTablo)] beklenen=$(vJBeklenen);
+    IF $(vJCapraz) <> 1 THEN
+      LET vJSorun = 'ortak alan yok, join çapraz çarpım olur ($(vJBeklenen) satır)';
+    ELSEIF '$(vJStrateji)' <> 'buyume' and $(vJBeklenen) > $(vJMax) THEN
+      LET vJSorun = 'çapraz join $(vJBeklenen) satır, sınır $(vJMax)';
+    END IF
+    EXIT SUB;
+  END IF
+  [_jk_h]: LOAD _jk_key, Count(1) as _jk_nh GROUP BY _jk_key; LOAD $(vJK) as _jk_key RESIDENT [$(pHedef)];
+  [_jk_k]: LOAD _jk_key, Count(1) as _jk_nk GROUP BY _jk_key; LOAD $(vJK) as _jk_key RESIDENT [$(pKaynakTablo)];
+  Inner Join([_jk_h]) LOAD _jk_key, _jk_nk RESIDENT [_jk_k];
+  [_jk_s]: LOAD Sum(_jk_nh * _jk_nk) as _jk_m, Sum(_jk_nh) as _jk_hm, Sum(_jk_nk) as _jk_km RESIDENT [_jk_h];
+  LET vJm = Alt(Peek('_jk_m', 0, '_jk_s'), 0);
+  LET vJhm = Alt(Peek('_jk_hm', 0, '_jk_s'), 0);
+  LET vJkm = Alt(Peek('_jk_km', 0, '_jk_s'), 0);
+  DROP TABLES [_jk_h], [_jk_k], [_jk_s];
+  LET vJBeklenen = Pick(Match('$(pTur)', 'Left', 'Inner', 'Right', 'Outer'), $(vJm) + $(vJnH) - $(vJhm), $(vJm), $(vJm) + $(vJnK) - $(vJkm), $(vJm) + $(vJnH) - $(vJhm) + $(vJnK) - $(vJkm));
+  LET vJTaban = If('$(pTur)' = 'Right', RangeMax($(vJnK), 1), RangeMax($(vJnH), 1));
+  LET vJOran = Num($(vJBeklenen) / $(vJTaban), '0.00', '.', '');
+  LET vJEslesen = Num(If('$(pTur)' = 'Right', $(vJkm) / RangeMax($(vJnK), 1), $(vJhm) / RangeMax($(vJnH), 1)), '0.000', '.', '');
+  TRACE ##JOIN $(pTur) [$(pHedef)] <- [$(pKaynakTablo)] anahtar=$(vJK) hedef=$(vJnH) kaynak=$(vJnK) beklenen=$(vJBeklenen) oran=$(vJOran) eslesen=$(vJEslesen);
+  IF '$(vJStrateji)' <> 'buyume' and $(vJBeklenen) > $(vJMax) THEN
+    LET vJSorun = 'beklenen $(vJBeklenen) satır, sınır $(vJMax)';
+  ELSEIF '$(vJStrateji)' <> 'sinir' and $(vJOran) > $(vJBuyume) THEN
+    LET vJSorun = 'sonuç hedefin $(vJOran) katı (sınır $(vJBuyume)); anahtar çoğa-çok eşleşiyor';
+  ELSEIF $(vJOrtusme) > 0 and $(vJEslesen) < $(vJOrtusme) THEN
+    LET vJSorun = 'eşleşen satır payı $(vJEslesen), alt sınır $(vJOrtusme)';
+  END IF
+END SUB
+
+SUB JoinTo(pHedef, pKaynakTablo, pTur, pAnahtar)
+  // pTur: Left | Inner | Outer | Right ; pAnahtar: beklenen join anahtarı (kontrol için)
+  // vJEylem: durdur | atla | uyar | kapali (join koruması, bkz. _JoinKontrol)
+  SET vJSorun = ;
+  IF '$(vJEylem)' <> 'kapali' THEN
+    CALL _JoinKontrol('$(pHedef)', '$(pKaynakTablo)', '$(pTur)');
+  END IF
+  IF Len('$(vJSorun)') > 0 and '$(vJEylem)' = 'durdur' THEN
+    TRACE ##HATA Join engellendi: [$(pHedef)] <- [$(pKaynakTablo)]: $(vJSorun);
+    [_qsd_join_hata]: LOAD 1 as _qsd_x FROM [lib://JOIN_ENGELLENDI/$(pHedef).qvd] (qvd);
+  END IF
+  IF Len('$(vJSorun)') > 0 and '$(vJEylem)' = 'atla' THEN
+    TRACE ##UYARI Join atlandı: [$(pHedef)] <- [$(pKaynakTablo)]: $(vJSorun);
+  ELSE
+    IF Len('$(vJSorun)') > 0 THEN
+      TRACE ##UYARI Join sınırı aşıldı ama yapılıyor: $(vJSorun);
+    END IF
+    CALL _KaynakAlanlari('$(pKaynakTablo)');
+    CALL _Basla('$(pHedef)');
+    LET vLinKaynakAlan = '$(vLinKaynakAlanTmp)';
+    LET vLinAnahtar = '$(pAnahtar)';
+    $(pTur) Join([$(pHedef)]) LOAD * RESIDENT [$(pKaynakTablo)];
+    CALL _Bitir('$(pTur)Join', '$(pHedef)', '$(pKaynakTablo)');
+  END IF
+  // ayarlar varsayılana döner (bir sonraki join kendi ayarını verir)
+  SET vJMax = 100000000;
+  SET vJBuyume = 2;
+  SET vJOrtusme = 0;
+  SET vJStrateji = ikisi;
+  SET vJEylem = durdur;
+  SET vJCapraz = 0;
+END SUB
+
+SUB ConcatTo(pHedef, pKaynakTablo)
+  CALL _KaynakAlanlari('$(pKaynakTablo)');
+  CALL _Basla('$(pHedef)');
+  LET vLinKaynakAlan = '$(vLinKaynakAlanTmp)';
+  Concatenate([$(pHedef)]) LOAD * RESIDENT [$(pKaynakTablo)];
+  CALL _Bitir('Concat', '$(pHedef)', '$(pKaynakTablo)');
+END SUB
+
+SUB RenameField(pTablo, pEski, pYeni)
+  // Not: Qlik'te RENAME FIELD tüm tablolarda geçerlidir.
+  CALL _Basla('$(pTablo)');
+  RENAME FIELD [$(pEski)] TO [$(pYeni)];
+  CALL _Bitir('Rename', '$(pTablo)', '$(pEski) => $(pYeni)');
+END SUB
+
+SUB DropFields(pTablo)
+  // vF: silinecek alanlar, virgülle
+  CALL _Basla('$(pTablo)');
+  DROP FIELDS $(vF) FROM [$(pTablo)];
+  CALL _Bitir('DropFields', '$(pTablo)', '');
+END SUB
+
+SUB DropTable(pTablo)
+  CALL _Basla('$(pTablo)');
+  DROP TABLE [$(pTablo)];
+  CALL _Bitir('DropTable', '$(pTablo)', '');
+END SUB
+
+SUB StoreQvd(pTablo, pDosya)
+  // vSF: sadece bu alanlar (opsiyonel)
+  SET vFmt = qvd;
+  CALL StoreAs('$(pTablo)', '$(pDosya)');
+END SUB
+
+SUB StoreAs(pTablo, pDosya)
+  // vFmt: qvd | txt, delimiter is ';' | parquet ; vSF: sadece bu alanlar (opsiyonel)
+  CALL _Basla('$(pTablo)');
+  IF Len('$(vSF)') > 0 THEN
+    STORE $(vSF) FROM [$(pTablo)] INTO [$(pDosya)] ($(vFmt));
+  ELSE
+    STORE [$(pTablo)] INTO [$(pDosya)] ($(vFmt));
+  END IF
+  CALL _Bitir('Store', '$(pTablo)', '$(pDosya)');
+  SET vSF = ;
+END SUB
+
+// --- metadata -----------------------------------------------------------
+SUB ApplyDictionary(pDosya, pMap, pTagMap)
+  // vF: alan adı + yorum kolonu, vFT: alan adı + tag kolonu (opsiyonel), vW: WHERE ...
+  CALL _Basla('');
+  [$(pMap)]: MAPPING LOAD $(vF) FROM [$(pDosya)] (qvd) $(vW);
+  COMMENT FIELDS USING [$(pMap)];
+  IF Len('$(pTagMap)') > 0 THEN
+    [$(pTagMap)]: MAPPING LOAD $(vFT) FROM [$(pDosya)] (qvd) $(vW);
+    TAG FIELDS USING [$(pTagMap)];
+  END IF
+  CALL _Bitir('Dictionary', '', '$(pDosya)');
+  SET vW = ;
+END SUB
+
+// --- kalıplar -----------------------------------------------------------
+SUB MasterCalendar(pTakvim, pKaynakTablo, pTarih)
+  // vF: türetilecek takvim alanları (preceding load)
+  CALL _KaynakAlanlari('$(pKaynakTablo)');
+  CALL _Basla('$(pTakvim)');
+  LET vLinKaynakAlan = '$(vLinKaynakAlanTmp)';
+  [_qsd_minmax]: LOAD Min([$(pTarih)]) as _qsd_mn, Max([$(pTarih)]) as _qsd_mx RESIDENT [$(pKaynakTablo)];
+  LET vLinMin = Num(Floor(Peek('_qsd_mn', 0, '_qsd_minmax')), '0', '.', '');
+  LET vLinMax = Num(Floor(Peek('_qsd_mx', 0, '_qsd_minmax')), '0', '.', '');
+  DROP TABLE [_qsd_minmax];
+  IF Len('$(vLinMin)') = 0 THEN
+    TRACE ##LIN UYARI: $(pKaynakTablo).$(pTarih) boş, takvim üretilmedi;
+  ELSE
+    [$(pTakvim)]: NoConcatenate
+    LOAD *, $(vF);
+    LOAD Date($(vLinMin) + IterNo() - 1) as [$(pTarih)]
+    AutoGenerate 1 While $(vLinMin) + IterNo() - 1 <= $(vLinMax);
+  END IF
+  CALL _Bitir('MasterCalendar', '$(pTakvim)', '$(pKaynakTablo).$(pTarih)');
+END SUB
+
+SUB IncrementalSonTarih(pQvd, pTarih)
+  // vLinSonTarih (sayı, nokta ondalık) ve vLinSonTarihMetin (YYYY-MM-DD hh:mm:ss) üretir
+  IF not IsNull(FileSize('$(pQvd)')) THEN
+    [_qsd_max]: LOAD Max([$(pTarih)]) as _qsd_mx FROM [$(pQvd)] (qvd);
+    LET vLinSonTarih = Num(Alt(Peek('_qsd_mx', 0, '_qsd_max'), 0), '0.##########', '.', '');
+    LET vLinSonTarihMetin = Timestamp(Alt(Peek('_qsd_mx', 0, '_qsd_max'), 0), 'YYYY-MM-DD hh:mm:ss');
+    DROP TABLE [_qsd_max];
+  ELSE
+    LET vLinSonTarih = 0;
+    LET vLinSonTarihMetin = '1900-01-01 00:00:00';
+  END IF
+  TRACE ##LIN son tarih: $(vLinSonTarihMetin);
+END SUB
+
+SUB IncrementalLoad(pHedef, pQvd, pAnahtar, pMod, pKaynak)
+  // pMod: insert | upsert | upsertDelete. vF + vSQL yeni/değişen kayıtlar, vSQLKeys (upsertDelete) tüm güncel anahtarlar.
+  CALL _Basla('$(pHedef)');
+  [$(pHedef)]: NoConcatenate LOAD $(vF); SQL $(vSQL);
+  IF not IsNull(FileSize('$(pQvd)')) THEN
+    IF '$(pMod)' = 'insert' THEN
+      Concatenate([$(pHedef)]) LOAD * FROM [$(pQvd)] (qvd);
+    ELSE
+      Concatenate([$(pHedef)]) LOAD * FROM [$(pQvd)] (qvd) WHERE NOT Exists([$(pAnahtar)]);
+    END IF
+  END IF
+  IF '$(pMod)' = 'upsertDelete' THEN
+    Inner Join([$(pHedef)]) LOAD [$(pAnahtar)]; SQL $(vSQLKeys);
+  END IF
+  STORE [$(pHedef)] INTO [$(pQvd)] (qvd);
+  CALL _Bitir('IncrementalLoad', '$(pHedef)', '$(pKaynak) + $(pQvd)');
+END SUB
+
+SUB ConformedAdd(pHedef, pKaynakTablo)
+  // Bir kaynağın kavram değerlerini ortak boyuta ekler. vF: Kaynak, KaynakId, Ad, Key (+ Kod)
+  CALL _KaynakAlanlari('$(pKaynakTablo)');
+  CALL _Basla('$(pHedef)');
+  LET vLinKaynakAlan = '$(vLinKaynakAlanTmp)';
+  IF IsNull(TableNumber('$(pHedef)')) THEN
+    [$(pHedef)]: NoConcatenate LOAD DISTINCT $(vF) RESIDENT [$(pKaynakTablo)];
+  ELSE
+    Concatenate([$(pHedef)]) LOAD DISTINCT $(vF) RESIDENT [$(pKaynakTablo)];
+  END IF
+  CALL _Bitir('Conformed', '$(pHedef)', '$(pKaynakTablo)');
+END SUB
+
+// --- genel RESIDENT yükleme (Distinct, Sort, Limit, WhileLoop, Semantic ...) ---
+SUB ResidentLoad(pIslem, pHedef, pKaynakTablo)
+  // vPre: önek (First n / Sample p / Semantic), vMod: DISTINCT, vF, vW, vWhile, vOrder
+  CALL _KaynakAlanlari('$(pKaynakTablo)');
+  CALL _Basla('$(pHedef)');
+  LET vLinKaynakAlan = '$(vLinKaynakAlanTmp)';
+  [$(pHedef)]: NoConcatenate $(vPre) LOAD $(vMod) $(vF) RESIDENT [$(pKaynakTablo)] $(vW) $(vWhile) $(vOrder);
+  CALL _Bitir('$(pIslem)', '$(pHedef)', '$(pKaynakTablo)');
+  SET vPre = ;
+  SET vMod = ;
+  SET vW = ;
+  SET vWhile = ;
+  SET vOrder = ;
+END SUB
+
+SUB Generic(pOnek, pKaynakTablo)
+  // vF: anahtar, özellik, değer. Her özellik için <önek>.<özellik> tablosu oluşur.
+  CALL _KaynakAlanlari('$(pKaynakTablo)');
+  CALL _Basla('$(pOnek)');
+  LET vLinKaynakAlan = '$(vLinKaynakAlanTmp)';
+  [$(pOnek)]: GENERIC LOAD $(vF) RESIDENT [$(pKaynakTablo)];
+  CALL _Bitir('Generic', '$(pOnek)', '$(pKaynakTablo)');
+END SUB
+
+SUB Hierarchy(pHedef, pKaynakTablo)
+  // vH: NodeID, ParentID, NodeName, ParentName, PathSource, PathName, PathDelimiter, Depth
+  CALL _KaynakAlanlari('$(pKaynakTablo)');
+  CALL _Basla('$(pHedef)');
+  LET vLinKaynakAlan = '$(vLinKaynakAlanTmp)';
+  [$(pHedef)]: Hierarchy($(vH)) LOAD * RESIDENT [$(pKaynakTablo)];
+  CALL _Bitir('Hierarchy', '$(pHedef)', '$(pKaynakTablo)');
+END SUB
+
+SUB HierarchyBelongsTo(pHedef, pKaynakTablo)
+  // vH: NodeID, ParentID, NodeName, AncestorID, AncestorName, DepthDiff
+  CALL _KaynakAlanlari('$(pKaynakTablo)');
+  CALL _Basla('$(pHedef)');
+  LET vLinKaynakAlan = '$(vLinKaynakAlanTmp)';
+  [$(pHedef)]: HierarchyBelongsTo($(vH)) LOAD * RESIDENT [$(pKaynakTablo)];
+  CALL _Bitir('HierarchyBelongsTo', '$(pHedef)', '$(pKaynakTablo)');
+END SUB
+
+SUB RenameTable(pEski, pYeni)
+  CALL _Basla('$(pYeni)');
+  RENAME TABLE [$(pEski)] TO [$(pYeni)];
+  CALL _Bitir('RenameTable', '$(pYeni)', '$(pEski)');
+END SUB
+
+SUB KeepTo(pHedef, pKaynakTablo, pTur)
+  // KEEP benzetimi: tablolar birleşmez, ortak anahtarlara (vK) göre süzülür.
+  // Left: kaynak süzülür, Right: hedef süzülür, Inner: ikisi de.
+  CALL _KaynakAlanlari('$(pKaynakTablo)');
+  CALL _Basla('$(pHedef)');
+  LET vLinKaynakAlan = '$(vLinKaynakAlanTmp)';
+  IF '$(pTur)' = 'Right' or '$(pTur)' = 'Inner' THEN
+    Inner Join([$(pHedef)]) LOAD DISTINCT $(vK) RESIDENT [$(pKaynakTablo)];
+  END IF
+  IF '$(pTur)' = 'Left' or '$(pTur)' = 'Inner' THEN
+    Inner Join([$(pKaynakTablo)]) LOAD DISTINCT $(vK) RESIDENT [$(pHedef)];
+  END IF
+  CALL _Bitir('$(pTur)Keep', '$(pHedef)', '$(pKaynakTablo)');
+END SUB
+
+SUB VariablesFromTable(pTablo, pAd, pDeger)
+  CALL _Basla('');
+  FOR _qsd_i = 0 TO NoOfRows('$(pTablo)') - 1
+    LET _qsd_ad = Peek('$(pAd)', $(_qsd_i), '$(pTablo)');
+    LET $(_qsd_ad) = Peek('$(pDeger)', $(_qsd_i), '$(pTablo)');
+  NEXT
+  CALL _Bitir('Variables', '', '$(pTablo)');
+END SUB
+
+SUB UnionAdd(pHedef, pKaynakTablo)
+  // Hizalanmış alanlarla (vF) tabloya ekler
+  CALL _KaynakAlanlari('$(pKaynakTablo)');
+  CALL _Basla('$(pHedef)');
+  LET vLinKaynakAlan = '$(vLinKaynakAlanTmp)';
+  IF IsNull(TableNumber('$(pHedef)')) THEN
+    [$(pHedef)]: NoConcatenate LOAD $(vF) RESIDENT [$(pKaynakTablo)];
+  ELSE
+    Concatenate([$(pHedef)]) LOAD $(vF) RESIDENT [$(pKaynakTablo)];
+  END IF
+  CALL _Bitir('Union', '$(pHedef)', '$(pKaynakTablo)');
+END SUB
+
+SUB LinkAdd(pLink, pFact, pAnahtar)
+  // vK: bu fact'in ortak anahtarları, vLK: bağlantı anahtarı ifadesi.
+  // Link tablosuna satır ekler, fact'e anahtarı koyar ve ortak alanları fact'ten siler.
+  CALL _KaynakAlanlari('$(pFact)');
+  CALL _Basla('$(pLink)');
+  LET vLinKaynakAlan = '$(vLinKaynakAlanTmp)';
+  IF IsNull(TableNumber('$(pLink)')) THEN
+    [$(pLink)]: NoConcatenate LOAD DISTINCT $(vLK) as [$(pAnahtar)], $(vK) RESIDENT [$(pFact)];
+  ELSE
+    Concatenate([$(pLink)]) LOAD DISTINCT $(vLK) as [$(pAnahtar)], $(vK) RESIDENT [$(pFact)];
+  END IF
+  [_qsd_fact]: NoConcatenate LOAD *, $(vLK) as [$(pAnahtar)] RESIDENT [$(pFact)];
+  DROP TABLE [$(pFact)];
+  RENAME TABLE [_qsd_fact] TO [$(pFact)];
+  DROP FIELDS $(vK) FROM [$(pFact)];
+  CALL _Bitir('LinkTable', '$(pLink)', '$(pFact)');
+END SUB
+
+SUB SCD2(pOlay, pTarihce, pTarih, pAnahtar, pBas, pBit)
+  // Olay tarihinde geçerli tarihçe kaydının alanlarını olay tablosuna ekler (IntervalMatch + join).
+  CALL _KaynakAlanlari('$(pTarihce)');
+  CALL _Basla('$(pOlay)');
+  LET vLinKaynakAlan = '$(vLinKaynakAlanTmp)';
+  [_qsd_scd]: IntervalMatch([$(pTarih)], [$(pAnahtar)]) LOAD [$(pBas)], [$(pBit)], [$(pAnahtar)] RESIDENT [$(pTarihce)];
+  Left Join([$(pOlay)]) LOAD * RESIDENT [_qsd_scd];
+  DROP TABLE [_qsd_scd];
+  Left Join([$(pOlay)]) LOAD * RESIDENT [$(pTarihce)];
+  DROP FIELDS [$(pBas)], [$(pBit)] FROM [$(pOlay)];
+  CALL _Bitir('SCD2', '$(pOlay)', '$(pTarihce)');
+END SUB
+
+SUB DQ(pTablo, pTur, pAlan, pOp, pDeger, pAksiyon)
+  // pTur: satir | null | tekil ; pAksiyon: uyar | durdur
+  CALL _Basla('$(pTablo)');
+  LET vLinDQ = 0;
+  IF '$(pTur)' = 'satir' THEN
+    LET vLinDQ = Alt(NoOfRows('$(pTablo)'), 0);
+  ELSEIF '$(pTur)' = 'null' THEN
+    [_qsd_dq]: LOAD Sum(If(Len(Trim([$(pAlan)])) = 0, 1, 0)) / RangeMax(Count(1), 1) as _qsd_v RESIDENT [$(pTablo)];
+    LET vLinDQ = Num(Alt(Peek('_qsd_v', 0, '_qsd_dq'), 0), '0.######', '.', '');
+    DROP TABLE [_qsd_dq];
+  ELSEIF '$(pTur)' = 'tekil' THEN
+    [_qsd_dq]: LOAD Count([$(pAlan)]) - Count(DISTINCT [$(pAlan)]) as _qsd_v RESIDENT [$(pTablo)];
+    LET vLinDQ = Alt(Peek('_qsd_v', 0, '_qsd_dq'), 0);
+    DROP TABLE [_qsd_dq];
+  END IF
+  LET vLinDQok = If($(vLinDQ) $(pOp) $(pDeger), 1, 0);
+  IF $(vLinDQok) = 1 THEN
+    CALL _Bitir('DQ', '$(pTablo)', 'OK $(pTur) $(pAlan) $(pOp) $(pDeger) (değer $(vLinDQ))');
+  ELSE
+    TRACE ##LIN DQ HATA: $(pTablo) $(pTur) $(pAlan) $(pOp) $(pDeger) (değer $(vLinDQ));
+    CALL _Bitir('DQ', '$(pTablo)', 'HATA $(pTur) $(pAlan) $(pOp) $(pDeger) (değer $(vLinDQ))');
+    IF '$(pAksiyon)' = 'durdur' THEN
+      // Bilerek hata: reload durur, önceki veri korunur.
+      [_qsd_dq_hata]: LOAD 1 as _qsd_x FROM [lib://DQ_KONTROL_BASARISIZ/$(pTablo).qvd] (qvd);
+    END IF
+  END IF
+END SUB
+
+// --- kapanış: nihai model fotoğrafı -----------------------------------
+SUB LineageKapat
+  LET vLinN = NoOfTables();
+  FOR _t = 0 TO $(vLinN) - 1
+    LET vLinT = TableName($(_t));
+    IF '$(vLinT)' <> '_Lineage' THEN
+      FOR _f = 1 TO NoOfFields('$(vLinT)')
+        LET vLinA = FieldName($(_f), '$(vLinT)');
+        [_ModelSnapshot]:
+        LOAD
+          '$(vLinApp)'                 as _ms_App,
+          '$(vLinT)'                   as _ms_Tablo,
+          '$(vLinA)'                   as _ms_Alan,
+          NoOfRows('$(vLinT)')         as _ms_TabloSatir,
+          FieldValueCount('$(vLinA)')  as _ms_Kardinalite,
+          Now()                        as _ms_Zaman
+        AutoGenerate 1;
+      NEXT
+    END IF
+  NEXT
+  STORE [_Lineage]       INTO [$(vLinDir)/Lineage_$(vLinApp).qvd] (qvd);
+  IF not IsNull(TableNumber('_ModelSnapshot')) THEN
+    STORE [_ModelSnapshot] INTO [$(vLinDir)/Model_$(vLinApp).qvd] (qvd);
+    DROP TABLE [_ModelSnapshot];
+  END IF
+  DROP TABLE [_Lineage];
+END SUB
+///$tab Tasarımcı (adımlar)
+
+// ── [1] LoadQvd: Talep_Jira
+//    Jira kayıtları
+TRACE ##QSD jira BASLA;
+SET vF =
+    IssueKey as TalepNo,
+    Summary as Baslik,
+    TeamId as KaynakTakimId,
+    'Jira' as Kaynak,
+    Date(Floor(Created)) as AcilisTarihi;
+CALL LoadQvd('Talep_Jira', 'lib://QVD/Jira_Issue.qvd');
+TRACE ##QSD jira BITTI;
+
+// ── [2] LoadQvd: Talep_TFS
+TRACE ##QSD tfs BASLA;
+SET vF =
+    WorkItemId as TalepNo,
+    Title as Baslik,
+    AreaPath as KaynakTakimId,
+    'TFS' as Kaynak,
+    Date(Floor(CreatedDate)) as AcilisTarihi;
+SET vW = WHERE State <> 'Removed';
+CALL LoadQvd('Talep_TFS', 'lib://QVD/TFS_WorkItem.qvd');
+TRACE ##QSD tfs BITTI;
+
+// ── [3] ConcatTo: Talep_Jira
+//    İki kaynağın talepleri tek tabloda
+TRACE ##QSD birlesik BASLA;
+CALL ConcatTo('Talep_Jira', 'Talep_TFS');
+TRACE ##QSD birlesik BITTI;
+CALL DropTable('Talep_TFS');   // otomatik: ara tablo
+
+// ── [4] LoadMap: TakimMap
+//    Data steward onaylı Kaynak|ID -> TakimKodu eşlemesi
+TRACE ##QSD takimmap BASLA;
+SET vF =
+    Kaynak & '|' & KaynakTakimId as Anahtar,
+    TakimKodu;
+SET vFmt = qvd;
+CALL LoadMap('TakimMap', 'lib://Meta/Takim_Esleme.qvd');
+TRACE ##QSD takimmap BITTI;
+
+// ── [5] Transform: Talep
+TRACE ##QSD talep BASLA;
+SET vF =
+    *,
+    ApplyMap('TakimMap', Kaynak & '|' & KaynakTakimId, 'ESLESMEDI') as TakimKodu;
+CALL Transform('Talep', 'Talep_Jira');
+TRACE ##QSD talep BITTI;
+CALL DropTable('Talep_Jira');   // otomatik: ara tablo
+
+// ── [6] LoadQvd: Takim
+TRACE ##QSD takim BASLA;
+SET vF =
+    TakimKodu,
+    TakimAdi,
+    Direktorluk;
+CALL LoadQvd('Takim', 'lib://QVD/Takim.qvd');
+TRACE ##QSD takim BITTI;
+
+// ── [7] JoinTo: Talep
+TRACE ##QSD join BASLA;
+CALL JoinTo('Talep', 'Takim', 'Left', 'TakimKodu');
+TRACE ##QSD join BITTI;
+CALL DropTable('Takim');   // otomatik: ara tablo
+
+// ── [8] DropFields: Talep
+//    Ara alan temizliği
+TRACE ##QSD drop BASLA;
+SET vF = KaynakTakimId;
+CALL DropFields('Talep');
+TRACE ##QSD drop BITTI;
+
+// ── [9] StoreQvd: Talep
+TRACE ##QSD store BASLA;
+CALL StoreQvd('Talep', 'lib://QVD/Talep.qvd');
+TRACE ##QSD store BITTI;
+
+// ── Kapanış: Lineage ve model fotoğrafı QVD olarak yazılır
+CALL LineageKapat;
+
+// ── Kolon lineage: her hedef kolonun kaynağı (tasarımcı akıştan hesapladı)
+[_KolonLineage]:
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TalepNo' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'IssueKey' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TalepNo' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'WorkItemId' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Baslik' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'Summary' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Baslik' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'Title' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Kaynak' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''Jira''' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Kaynak' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''TFS''' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'AcilisTarihi' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'Created' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '[1] Date(Floor(Created)) as AcilisTarihi | [2] Date(Floor(CreatedDate)) as AcilisTarihi' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'AcilisTarihi' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'CreatedDate' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[1] Date(Floor(Created)) as AcilisTarihi | [2] Date(Floor(CreatedDate)) as AcilisTarihi' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'TeamId' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'AreaPath' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''Jira''' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''TFS''' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://Meta/Takim_Esleme.qvd' as _kl_Kaynak, 'TakimKodu' as _kl_KaynakKolon, '4' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Takim.qvd' as _kl_Kaynak, 'TakimKodu' as _kl_KaynakKolon, '6' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimAdi' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Takim.qvd' as _kl_Kaynak, 'TakimAdi' as _kl_KaynakKolon, '6' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Direktorluk' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Takim.qvd' as _kl_Kaynak, 'Direktorluk' as _kl_KaynakKolon, '6' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TalepNo' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'IssueKey' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TalepNo' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'WorkItemId' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Baslik' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'Summary' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Baslik' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'Title' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Kaynak' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''Jira''' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Kaynak' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''TFS''' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'AcilisTarihi' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'Created' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '[1] Date(Floor(Created)) as AcilisTarihi | [2] Date(Floor(CreatedDate)) as AcilisTarihi' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'AcilisTarihi' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'CreatedDate' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[1] Date(Floor(Created)) as AcilisTarihi | [2] Date(Floor(CreatedDate)) as AcilisTarihi' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'TeamId' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'AreaPath' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''Jira''' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''TFS''' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://Meta/Takim_Esleme.qvd' as _kl_Kaynak, 'TakimKodu' as _kl_KaynakKolon, '4' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Takim.qvd' as _kl_Kaynak, 'TakimKodu' as _kl_KaynakKolon, '6' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimAdi' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Takim.qvd' as _kl_Kaynak, 'TakimAdi' as _kl_KaynakKolon, '6' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+Concatenate([_KolonLineage])
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Direktorluk' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Takim.qvd' as _kl_Kaynak, 'Direktorluk' as _kl_KaynakKolon, '6' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+STORE [_KolonLineage] INTO [$(vLinDir)/KolonLineage_$(vLinApp).qvd] (qvd);
+DROP TABLE [_KolonLineage];
