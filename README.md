@@ -316,7 +316,13 @@ blokların içi tam izlenemez.
 Aynı bilgi script'e de yazılır: `CALL LineageKapat;` sonrasında `_KolonLineage` tablosu üretilir ve
 `$(vLinDir)/KolonLineage_$(vLinApp).qvd` olarak saklanıp düşürülür (kolonlar `_kl_App, _kl_Akis, _kl_HedefTur,
 _kl_Hedef, _kl_Tablo, _kl_Kolon, _kl_KaynakTur, _kl_Kaynak, _kl_KaynakKolon, _kl_KaynakAdim, _kl_Donusum,
-_kl_HedefDugum, _kl_KaynakDugum, _kl_DonusumDugum, _kl_AkisSurum, _kl_Zaman`).
+_kl_HedefDugum, _kl_KaynakDugum, _kl_DonusumDugum, _kl_AkisSurum, _kl_KaynakSql, _kl_Zaman`).
+
+**SQL kaynakları (v1.4).** LoadSQL ve IncrementalLoad'da Alanlar listesi zorunludur; `*` ve değişkenle
+yazılmış alan adı (`A as [$(vAd)]`) hata verir. İfadede değişken serbesttir (`If(A > $(vEsik), ...) as Durum`).
+SQL ayrıştırılmaz: `_kl_Kaynak` = bağlantı / kaynak etiketi, `_kl_KaynakKolon` = Alanlar'daki kolon,
+`_kl_KaynakSql` = SQL'in tam metni (her bileşen için script'e bir kez yazılır, `_kl_KaynakDugum` ile eşlenir).
+Veritabanı tablosu düzeyinde etki analizi şimdilik SQL metninde arama ile yapılır.
 Zorunludur, kullanıcı kapatamaz; `kolonLineage` ayarı v1.3'te tamamen kaldırıldı (eski akışlarda varsa yüklenirken atılır). Yalnızca önizlemede ve ham .qvs indirmede yazılmaz. EDC ya da katalog bu QVD'yi okuyabilir.
 
 **Dosya seçici.** Yol alanlarının yanındaki 📁 düğmesi, kullanıcının yetkisi dahilindeki klasör ağacını açar
