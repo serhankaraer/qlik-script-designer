@@ -9,6 +9,21 @@
   },
   "nodes": [
     {
+      "id": "ai",
+      "kind": "aiBilgileri",
+      "position": {
+        "x": 40,
+        "y": -120
+      },
+      "data": {
+        "aktif": "Evet",
+        "konu": "Teknoloji talepleri",
+        "aciklama": "Jira ve TFS taleplerinin takım bazında sayısı ve açılış tarihleri.",
+        "anaApp": "Talep sayısı",
+        "sahip": "BI ekibi"
+      }
+    },
+    {
       "id": "jira",
       "kind": "loadQvd",
       "position": {

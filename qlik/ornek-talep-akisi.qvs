@@ -12,7 +12,14 @@ SET vLinBellek = 1;
 SET vLinBellekKatsayi = 1;
 $(Must_Include=lib://Meta/Lineage.qvs);
 
-// ── [1] LoadQvd: Talep_Jira
+// ── [1] AiBilgileri
+LET vAI_Aktif = 'Evet';
+LET vAI_Konu = 'Teknoloji talepleri';
+LET vAI_Aciklama = 'Jira ve TFS taleplerinin takım bazında sayısı ve açılış tarihleri.';
+LET vAI_AnaApp = 'Talep sayısı';
+LET vAI_Sahip = 'BI ekibi';
+
+// ── [2] LoadQvd: Talep_Jira
 //    Jira kayıtları
 TRACE ##QSD jira BASLA;
 SET vF =
@@ -24,7 +31,7 @@ SET vF =
 CALL LoadQvd('Talep_Jira', 'lib://QVD/Jira_Issue.qvd');
 TRACE ##QSD jira BITTI;
 
-// ── [2] LoadQvd: Talep_TFS
+// ── [3] LoadQvd: Talep_TFS
 TRACE ##QSD tfs BASLA;
 SET vF =
     WorkItemId as TalepNo,
@@ -36,14 +43,14 @@ SET vW = WHERE State <> 'Removed';
 CALL LoadQvd('Talep_TFS', 'lib://QVD/TFS_WorkItem.qvd');
 TRACE ##QSD tfs BITTI;
 
-// ── [3] ConcatTo: Talep_Jira
+// ── [4] ConcatTo: Talep_Jira
 //    İki kaynağın talepleri tek tabloda
 TRACE ##QSD birlesik BASLA;
 CALL ConcatTo('Talep_Jira', 'Talep_TFS');
 TRACE ##QSD birlesik BITTI;
 CALL DropTable('Talep_TFS');   // otomatik: ara tablo
 
-// ── [4] LoadMap: TakimMap
+// ── [5] LoadMap: TakimMap
 //    Data steward onaylı Kaynak|ID -> TakimKodu eşlemesi
 TRACE ##QSD takimmap BASLA;
 SET vF =
@@ -53,7 +60,7 @@ SET vFmt = qvd;
 CALL LoadMap('TakimMap', 'lib://Meta/Takim_Esleme.qvd');
 TRACE ##QSD takimmap BITTI;
 
-// ── [5] Transform: Talep
+// ── [6] Transform: Talep
 TRACE ##QSD talep BASLA;
 SET vF =
     *,
@@ -62,7 +69,7 @@ CALL Transform('Talep', 'Talep_Jira');
 TRACE ##QSD talep BITTI;
 CALL DropTable('Talep_Jira');   // otomatik: ara tablo
 
-// ── [6] LoadQvd: Takim
+// ── [7] LoadQvd: Takim
 TRACE ##QSD takim BASLA;
 SET vF =
     TakimKodu,
@@ -71,20 +78,20 @@ SET vF =
 CALL LoadQvd('Takim', 'lib://QVD/Takim.qvd');
 TRACE ##QSD takim BITTI;
 
-// ── [7] JoinTo: Talep
+// ── [8] JoinTo: Talep
 TRACE ##QSD join BASLA;
 CALL JoinTo('Talep', 'Takim', 'Left', 'TakimKodu');
 TRACE ##QSD join BITTI;
 CALL DropTable('Takim');   // otomatik: ara tablo
 
-// ── [8] DropFields: Talep
+// ── [9] DropFields: Talep
 //    Ara alan temizliği
 TRACE ##QSD drop BASLA;
 SET vF = KaynakTakimId;
 CALL DropFields('Talep');
 TRACE ##QSD drop BITTI;
 
-// ── [9] StoreQvd: Talep
+// ── [10] StoreQvd: Talep
 TRACE ##QSD store BASLA;
 CALL StoreQvd('Talep', 'lib://QVD/Talep.qvd');
 TRACE ##QSD store BITTI;
@@ -94,68 +101,68 @@ CALL LineageKapat;
 
 // ── Kolon lineage: her hedef kolonun kaynağı (tasarımcı akıştan hesapladı)
 [_KolonLineage]:
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TalepNo' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'IssueKey' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TalepNo' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'IssueKey' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TalepNo' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'WorkItemId' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TalepNo' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'WorkItemId' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Baslik' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'Summary' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Baslik' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'Summary' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Baslik' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'Title' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Baslik' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'Title' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Kaynak' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''Jira''' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Kaynak' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''Jira''' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[2] ''Jira'' as Kaynak | [3] ''TFS'' as Kaynak' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Kaynak' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''TFS''' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Kaynak' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''TFS''' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[2] ''Jira'' as Kaynak | [3] ''TFS'' as Kaynak' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'AcilisTarihi' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'Created' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '[1] Date(Floor(Created)) as AcilisTarihi | [2] Date(Floor(CreatedDate)) as AcilisTarihi' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'AcilisTarihi' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'Created' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[2] Date(Floor(Created)) as AcilisTarihi | [3] Date(Floor(CreatedDate)) as AcilisTarihi' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'AcilisTarihi' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'CreatedDate' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[1] Date(Floor(Created)) as AcilisTarihi | [2] Date(Floor(CreatedDate)) as AcilisTarihi' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'AcilisTarihi' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'CreatedDate' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[2] Date(Floor(Created)) as AcilisTarihi | [3] Date(Floor(CreatedDate)) as AcilisTarihi' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'TeamId' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'TeamId' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[2] ''Jira'' as Kaynak | [3] ''TFS'' as Kaynak | [6] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'AreaPath' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'AreaPath' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[2] ''Jira'' as Kaynak | [3] ''TFS'' as Kaynak | [6] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''Jira''' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''Jira''' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[2] ''Jira'' as Kaynak | [3] ''TFS'' as Kaynak | [6] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''TFS''' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''TFS''' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[2] ''Jira'' as Kaynak | [3] ''TFS'' as Kaynak | [6] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://Meta/Takim_Esleme.qvd' as _kl_Kaynak, 'TakimKodu' as _kl_KaynakKolon, '4' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://Meta/Takim_Esleme.qvd' as _kl_Kaynak, 'TakimKodu' as _kl_KaynakKolon, '5' as _kl_KaynakAdim, '[2] ''Jira'' as Kaynak | [3] ''TFS'' as Kaynak | [6] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Takim.qvd' as _kl_Kaynak, 'TakimKodu' as _kl_KaynakKolon, '6' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Takim.qvd' as _kl_Kaynak, 'TakimKodu' as _kl_KaynakKolon, '7' as _kl_KaynakAdim, '[2] ''Jira'' as Kaynak | [3] ''TFS'' as Kaynak | [6] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimAdi' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Takim.qvd' as _kl_Kaynak, 'TakimAdi' as _kl_KaynakKolon, '6' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimAdi' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Takim.qvd' as _kl_Kaynak, 'TakimAdi' as _kl_KaynakKolon, '7' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Direktorluk' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Takim.qvd' as _kl_Kaynak, 'Direktorluk' as _kl_KaynakKolon, '6' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'tablo' as _kl_HedefTur, 'Talep' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Direktorluk' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Takim.qvd' as _kl_Kaynak, 'Direktorluk' as _kl_KaynakKolon, '7' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TalepNo' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'IssueKey' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TalepNo' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'IssueKey' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TalepNo' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'WorkItemId' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TalepNo' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'WorkItemId' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Baslik' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'Summary' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Baslik' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'Summary' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Baslik' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'Title' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Baslik' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'Title' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Kaynak' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''Jira''' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Kaynak' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''Jira''' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[2] ''Jira'' as Kaynak | [3] ''TFS'' as Kaynak' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Kaynak' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''TFS''' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Kaynak' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''TFS''' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[2] ''Jira'' as Kaynak | [3] ''TFS'' as Kaynak' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'AcilisTarihi' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'Created' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '[1] Date(Floor(Created)) as AcilisTarihi | [2] Date(Floor(CreatedDate)) as AcilisTarihi' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'AcilisTarihi' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'Created' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[2] Date(Floor(Created)) as AcilisTarihi | [3] Date(Floor(CreatedDate)) as AcilisTarihi' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'AcilisTarihi' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'CreatedDate' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[1] Date(Floor(Created)) as AcilisTarihi | [2] Date(Floor(CreatedDate)) as AcilisTarihi' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'AcilisTarihi' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'CreatedDate' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[2] Date(Floor(Created)) as AcilisTarihi | [3] Date(Floor(CreatedDate)) as AcilisTarihi' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'TeamId' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Issue.qvd' as _kl_Kaynak, 'TeamId' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[2] ''Jira'' as Kaynak | [3] ''TFS'' as Kaynak | [6] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'AreaPath' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_WorkItem.qvd' as _kl_Kaynak, 'AreaPath' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[2] ''Jira'' as Kaynak | [3] ''TFS'' as Kaynak | [6] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''Jira''' as _kl_KaynakKolon, '1' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''Jira''' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[2] ''Jira'' as Kaynak | [3] ''TFS'' as Kaynak | [6] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''TFS''' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Sabit değer / ifade' as _kl_Kaynak, '''TFS''' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[2] ''Jira'' as Kaynak | [3] ''TFS'' as Kaynak | [6] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://Meta/Takim_Esleme.qvd' as _kl_Kaynak, 'TakimKodu' as _kl_KaynakKolon, '4' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://Meta/Takim_Esleme.qvd' as _kl_Kaynak, 'TakimKodu' as _kl_KaynakKolon, '5' as _kl_KaynakAdim, '[2] ''Jira'' as Kaynak | [3] ''TFS'' as Kaynak | [6] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Takim.qvd' as _kl_Kaynak, 'TakimKodu' as _kl_KaynakKolon, '6' as _kl_KaynakAdim, '[1] ''Jira'' as Kaynak | [2] ''TFS'' as Kaynak | [5] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Takim.qvd' as _kl_Kaynak, 'TakimKodu' as _kl_KaynakKolon, '7' as _kl_KaynakAdim, '[2] ''Jira'' as Kaynak | [3] ''TFS'' as Kaynak | [6] ApplyMap(''TakimMap'', Kaynak & ''|'' & KaynakTakimId, ''ESLESMEDI'') as TakimKodu' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimAdi' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Takim.qvd' as _kl_Kaynak, 'TakimAdi' as _kl_KaynakKolon, '6' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'TakimAdi' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Takim.qvd' as _kl_Kaynak, 'TakimAdi' as _kl_KaynakKolon, '7' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Direktorluk' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Takim.qvd' as _kl_Kaynak, 'Direktorluk' as _kl_KaynakKolon, '6' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, 'qvd' as _kl_HedefTur, 'lib://QVD/Talep.qvd' as _kl_Hedef, 'Talep' as _kl_Tablo, 'Direktorluk' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Takim.qvd' as _kl_Kaynak, 'Direktorluk' as _kl_KaynakKolon, '7' as _kl_KaynakAdim, '' as _kl_Donusum, Now() as _kl_Zaman AutoGenerate 1;
 STORE [_KolonLineage] INTO [$(vLinDir)/KolonLineage_$(vLinApp).qvd] (qvd);
 DROP TABLE [_KolonLineage];
