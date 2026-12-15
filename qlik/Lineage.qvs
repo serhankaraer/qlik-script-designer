@@ -19,6 +19,16 @@ IF Len('$(vLinBellekKatsayi)') = 0 THEN
 END IF
 LET vLinBellekBayt = 0;
 LET vLinAdim = 0;
+SET vLinDugum = ;
+SET vLinSablon = ;
+SET vLinTur = ;
+SET vLinDosyaEk = ;
+IF Len('$(vLinAkisSurum)') = 0 THEN
+  SET vLinAkisSurum = elle;
+END IF
+IF Len('$(vLinGecmis)') = 0 THEN
+  SET vLinGecmis = 1;
+END IF
 SET vW = ;
 SET vPre = ;
 SET vPL = ;
@@ -36,7 +46,7 @@ SET vSF = ;
 
 [_Lineage]:
 LOAD * INLINE [
-_lin_App, _lin_Adim, _lin_Islem, _lin_Hedef, _lin_Kaynak, _lin_KaynakAlanlar, _lin_OnceAlanlar, _lin_SonraAlanlar, _lin_OnceSatir, _lin_SonraSatir, _lin_BeklenenAnahtar, _lin_Zaman, _lin_Basla, _lin_Bitis, _lin_SureSn, _lin_Akis, _lin_Kullanici, _lin_BellekTahminMB, _lin_BellekMB, _lin_BellekKatsayi
+_lin_App, _lin_Adim, _lin_Islem, _lin_Hedef, _lin_Kaynak, _lin_KaynakAlanlar, _lin_OnceAlanlar, _lin_SonraAlanlar, _lin_OnceSatir, _lin_SonraSatir, _lin_BeklenenAnahtar, _lin_Zaman, _lin_Basla, _lin_Bitis, _lin_SureSn, _lin_Akis, _lin_Kullanici, _lin_BellekTahminMB, _lin_BellekMB, _lin_BellekKatsayi, _lin_Dugum, _lin_KaynakSablon, _lin_Tur, _lin_AkisSurum
 ];
 
 // --- yardımcılar ------------------------------------------------------
@@ -125,7 +135,11 @@ SUB _Bitir(pIslem, pHedef, pKaynak)
     '$(vLinKullanici)'    as _lin_Kullanici,
     Round($(vLinBellekBayt) / 1048576, 0.01) as _lin_BellekTahminMB,
     Round($(vLinBellekBayt) * $(vLinBellekKatsayi) / 1048576, 0.01) as _lin_BellekMB,
-    $(vLinBellekKatsayi)  as _lin_BellekKatsayi
+    $(vLinBellekKatsayi)  as _lin_BellekKatsayi,
+    '$(vLinDugum)'        as _lin_Dugum,
+    '$(vLinSablon)'       as _lin_KaynakSablon,
+    '$(vLinTur)$(vLinDosyaEk)' as _lin_Tur,
+    '$(vLinAkisSurum)'    as _lin_AkisSurum
   AutoGenerate 1;
   TRACE ##LIN $(vLinAdim) BITTI;
 END SUB
@@ -166,7 +180,10 @@ END SUB
 
 SUB LoadFolder(pHedef, pKlasor, pDesen)
   // Klasördeki her dosya ayrı lineage adımı olarak yüklenir. vF, vFmt, vW kullanılır.
+  LET vLinDosyaNo = 0;
   FOR EACH _qsd_dosya IN FileList('$(pKlasor)/$(pDesen)')
+    LET vLinDosyaNo = $(vLinDosyaNo) + 1;
+    LET vLinDosyaEk = If(Len('$(vLinTur)') > 0, '/', '') & 'dosya#$(vLinDosyaNo)';
     CALL _Basla('$(pHedef)');
     IF IsNull(TableNumber('$(pHedef)')) THEN
       [$(pHedef)]: NoConcatenate $(vLim) $(vPL) LOAD $(vF) FROM [$(_qsd_dosya)] ($(vFmt)) $(vW);
@@ -175,6 +192,7 @@ SUB LoadFolder(pHedef, pKlasor, pDesen)
     END IF
     CALL _Bitir('LoadFolder', '$(pHedef)', '$(_qsd_dosya)');
   NEXT
+  SET vLinDosyaEk = ;
   IF IsNull(TableNumber('$(pHedef)')) THEN
     TRACE ##LIN UYARI: $(pKlasor)/$(pDesen) için dosya bulunamadı;
   END IF
@@ -664,6 +682,12 @@ SUB LineageKapat
     END IF
   NEXT
   STORE [_Lineage]       INTO [$(vLinDir)/Lineage_$(vLinApp).qvd] (qvd);
+  // Geçmiş: her reload'ın tarihli kopyası (N günlük pencere ve normalizasyon için).
+  // Eski kopyaların silinmesi (saklama süresi) ajanın işidir.
+  LET vLinDamga = Timestamp(Now(1), 'YYYYMMDD_hhmmss');
+  IF $(vLinGecmis) = 1 THEN
+    STORE [_Lineage]     INTO [$(vLinDir)/Lineage_$(vLinApp)_$(vLinDamga).qvd] (qvd);
+  END IF
   IF not IsNull(TableNumber('_ModelSnapshot')) THEN
     STORE [_ModelSnapshot] INTO [$(vLinDir)/Model_$(vLinApp).qvd] (qvd);
     DROP TABLE [_ModelSnapshot];
