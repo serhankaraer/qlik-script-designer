@@ -316,7 +316,7 @@ blokların içi tam izlenemez.
 Aynı bilgi script'e de yazılır: `CALL LineageKapat;` sonrasında `_KolonLineage` tablosu üretilir ve
 `$(vLinDir)/KolonLineage_$(vLinApp).qvd` olarak saklanıp düşürülür (kolonlar `_kl_App, _kl_Akis, _kl_HedefTur,
 _kl_Hedef, _kl_Tablo, _kl_Kolon, _kl_KaynakTur, _kl_Kaynak, _kl_KaynakKolon, _kl_KaynakAdim, _kl_Donusum, _kl_Zaman`).
-Akış ayarlarındaki kutuyla kapatılabilir. EDC ya da katalog bu QVD'yi okuyabilir.
+Zorunludur, kullanıcı kapatamaz (v1.2; eski akışlardaki `kolonLineage: false` yok sayılır). Yalnızca önizlemede ve ham .qvs indirmede yazılmaz. EDC ya da katalog bu QVD'yi okuyabilir.
 
 **Dosya seçici.** Yol alanlarının yanındaki 📁 düğmesi, kullanıcının yetkisi dahilindeki klasör ağacını açar
 (`GET /api/files?path=lib://QVD/`). Kök, Qlik'teki klasör bağlantılarıdır; yetki dosyasındaki `yollar`a göre
