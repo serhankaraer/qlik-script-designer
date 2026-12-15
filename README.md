@@ -315,8 +315,9 @@ blokların içi tam izlenemez.
 
 Aynı bilgi script'e de yazılır: `CALL LineageKapat;` sonrasında `_KolonLineage` tablosu üretilir ve
 `$(vLinDir)/KolonLineage_$(vLinApp).qvd` olarak saklanıp düşürülür (kolonlar `_kl_App, _kl_Akis, _kl_HedefTur,
-_kl_Hedef, _kl_Tablo, _kl_Kolon, _kl_KaynakTur, _kl_Kaynak, _kl_KaynakKolon, _kl_KaynakAdim, _kl_Donusum, _kl_Zaman`).
-Zorunludur, kullanıcı kapatamaz (v1.2; eski akışlardaki `kolonLineage: false` yok sayılır). Yalnızca önizlemede ve ham .qvs indirmede yazılmaz. EDC ya da katalog bu QVD'yi okuyabilir.
+_kl_Hedef, _kl_Tablo, _kl_Kolon, _kl_KaynakTur, _kl_Kaynak, _kl_KaynakKolon, _kl_KaynakAdim, _kl_Donusum,
+_kl_HedefDugum, _kl_KaynakDugum, _kl_DonusumDugum, _kl_AkisSurum, _kl_Zaman`).
+Zorunludur, kullanıcı kapatamaz; `kolonLineage` ayarı v1.3'te tamamen kaldırıldı (eski akışlarda varsa yüklenirken atılır). Yalnızca önizlemede ve ham .qvs indirmede yazılmaz. EDC ya da katalog bu QVD'yi okuyabilir.
 
 **Dosya seçici.** Yol alanlarının yanındaki 📁 düğmesi, kullanıcının yetkisi dahilindeki klasör ağacını açar
 (`GET /api/files?path=lib://QVD/`). Kök, Qlik'teki klasör bağlantılarıdır; yetki dosyasındaki `yollar`a göre
@@ -509,8 +510,22 @@ yazılmaz; `$()` değişkenleri açılmış haliyle reload log'unda iki işaret 
 
 | QVD | Alanlar |
 |---|---|
-| `Lineage_<app>.qvd` | `_lin_Adim, _lin_Islem, _lin_Hedef, _lin_Kaynak, _lin_KaynakAlanlar, _lin_OnceAlanlar, _lin_SonraAlanlar, _lin_OnceSatir, _lin_SonraSatir, _lin_BeklenenAnahtar, _lin_Zaman, _lin_Basla, _lin_Bitis, _lin_SureSn, _lin_Akis, _lin_Kullanici` |
+| `Lineage_<app>.qvd` | `_lin_App, _lin_Adim, _lin_Islem, _lin_Hedef, _lin_Kaynak, _lin_KaynakAlanlar, _lin_OnceAlanlar, _lin_SonraAlanlar, _lin_OnceSatir, _lin_SonraSatir, _lin_BeklenenAnahtar, _lin_Zaman, _lin_Basla, _lin_Bitis, _lin_SureSn, _lin_Akis, _lin_Kullanici, _lin_BellekTahminMB, _lin_BellekMB, _lin_BellekKatsayi, _lin_Dugum, _lin_KaynakSablon, _lin_Tur, _lin_AkisSurum` |
 | `Model_<app>.qvd` | `_ms_Tablo, _ms_Alan, _ms_TabloSatir, _ms_Kardinalite, _ms_Zaman` |
+| `KolonLineage_<app>.qvd` | bkz. "Kolon lineage" |
+| `Lineage_<app>_YYYYMMDD_hhmmss.qvd`, `KolonLineage_<app>_YYYYMMDD_hhmmss.qvd` | Aynı içerikle tarihli geçmiş kopya (Akış ayarları: "Tarihli geçmiş kopya", varsayılan açık) |
+
+**Normalizasyon alanları (v1.3).** Lineage'ı çalıştırmalar arasında karşılaştırmak için:
+
+- `_lin_Dugum`: satırı yazan bileşenin akıştaki id'si. Adım numarası değişse de aynı kalır (kararlı anahtar).
+- `_lin_KaynakSablon`: kaynak yolun açılmamış hali; `$(vDonem)` → `{vDonem}`. Yol yalnızca bir ForEach
+  değişkeniyse döngünün FileList/DirList deseni yazılır (`lib://QVD/Aylik/Cagri_*.qvd`).
+  `_lin_Kaynak` ise o turda gerçekten okunan dosyadır.
+- `_lin_Tur`: döngü turu, iç içe döngülerde `dis#2/ic#5`, LoadFolder dosyaları için ayrıca `dosya#n`.
+- `_lin_AkisSurum` / `_kl_AkisSurum`: akışın 8 haneli özeti (FNV-1a). Bileşen, veri, bağlantı ya da ayar
+  değişince değişir; kutuları taşımak ve app bağı değiştirmek değiştirmez. Kasıtlı geliştirme ile
+  gürültüyü ayırmak için kullanılır.
+- Eski tarihli kopyaların silinmesi (saklama süresi) henüz yok; ajanın işi olarak planlandı.
 
 ---
 
