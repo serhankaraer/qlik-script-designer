@@ -441,6 +441,20 @@ yazılmaz, ara tablolar düşürülmez (her adımın tablosu görülebilir). Lim
 Yönetici sınırları: `ayarlar.*.reload.onizlemeMaxSatir` (100.000) ve `onizlemeMaxSn` (120).
 Engine çağrıları (CreateSessionAppFromApp, GetTableData, Evaluate) gerçek Qlik'te denenmedi.
 
+### Yapay zekâ için uygulama bilgileri (AiBilgileri, v1.1)
+
+"Model ve metadata" grubundaki **AiBilgileri** bileşeni, uygulamanın yapay zekâ tanıtım bilgilerini script'in başına değişken olarak yazar. Resolver `get_metadata` bu değişkenleri okur; çoklu uygulama ajanı soruyu hangi uygulamanın cevaplayacağını bunlarla seçer. Bilgi uygulamanın içinde durduğu için QMC özelliği girmek gerekmez.
+
+| Değişken | Form alanı | Değer |
+|---|---|---|
+| `vAI_Aktif` | Yapay zekâ bu uygulamayı kullansın | `Evet` / `Hayır` |
+| `vAI_Konu` | Konu | Kısa konu adı |
+| `vAI_Aciklama` | Açıklama | Uygulamanın cevapladığı sorular, dönem, kapsam (tek satıra çevrilir) |
+| `vAI_AnaApp` | Ana uygulama | `Evet`, `Hayır` ya da ana kaynak olduğu ölçü/konu adları (virgülle) |
+| `vAI_Sahip` | Sahip | Sorumlu kişi ya da ekip |
+
+Değerler `LET vAI_Konu = 'Olay yönetimi';` biçiminde yazılır, yani değişkenin değeri tırnaksızdır; içteki tek tırnak iki kez yazılır. Akışta yalnızca bir tane olabilir, döngü ya da koşul içine konamaz.
+
 ### Yönetim ekranı: kurallar, roller, genel ayarlar, denetim (v1.0)
 
 Adres: `http://<sunucu>:3100/admin` (üst çubukta **⚙ Yönetim**, yalnızca yönetim yetkisi olanlara görünür). Rolde `"yonetim": true` olan ya da `Admin` kaynağında `read` grant kuralı olan girer. `modify` olmayan salt okur.
