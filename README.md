@@ -401,7 +401,7 @@ Bu kurallar ileride `/admin` ekranından düzenlenecek; dosya şimdiden o yapıd
 ### Qlik ajanı, Çalıştır sekmesi, QVD silme, bellek tahmini (v0.9)
 
 **Qlik ajanı (`agent/`).** Qlik Sense sunucusunda (reload'u yapan düğümde) çalışan, bağımlılığı olmayan küçük
-Node servisi: `node agent/ajan.js` (Node 18+). Ayar: `agent/ajan.config.ornek.json` → `ajan.config.json`.
+Node servisi: `node agent/ajan.js` (Node 12.16 ve üstü; sunucudaki Node 12.16 ile test edildi, test: `node agent/test/ajan.test.js`). Ayar: `agent/ajan.config.ornek.json` → `ajan.config.json`.
 Yalnızca `x-qsd-anahtar` başlığı doğru olan (ve `izinliIstemciler` doluysa o IP'lerden gelen) istekleri kabul eder.
 - *QVD silme*: dosya silinmez, bağlantı kökündeki `.qsd-cop/<gün>/` klasörüne taşınır; her işlem
   `data/ajan-audit.jsonl`'e yazılır; `silme.copGun` (30) gün sonra kalıcı silinir; geri alınabilir.
