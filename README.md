@@ -585,6 +585,32 @@ yazılmaz; `$()` değişkenleri açılmış haliyle reload log'unda iki işaret 
 - Üretilen script paneli de aynı renklendirmeyi kullanır.
 - **Gerçek Qlik'te denenmedi:** Engine'in sekme ve satır numaralarının 0 tabanlı olduğu varsayıldı; ilk gerçek denemede doğrulanmalı.
 
+### v1.7: Yükleme seçenekleri (madde 4 ve 20, 2026-12-19)
+
+Serhan'ın kararı: WHERE/WHILE ve Distinct, Order By, Group By, RowWindow, Limit, FilterExists, AutoNumberKey ayrı bileşen değil, yükleme bileşenlerinin parametresidir. Böylece uyumsuz bileşenler bir arada kullanılamaz ve yetkiler parametre olarak yönetilir.
+
+- **Seçenekler bölümü.** LoadQvd, LoadFile, LoadSQL, LoadFolder, LoadInline, LoadParquet, LoadAutoGenerate ve Transform'un özellik panelinde bulunur. Açılıp kapanan seçenekler:
+  - **DISTINCT**
+  - **Gruplama** (GROUP BY): toplama yardımcısıyla gelir (Sum/Count/Count DISTINCT/Avg/Min/Max).
+  - **Sıralama / pencere** (ORDER BY ve Previous/Peek ifadeleri): hazır kalıplar var (önceki değer, öncekiyle fark, kümülatif toplam, grup içi sıra no). Kalıp gereken sıralamayı da önerir.
+  - **Limit** (FIRST / SAMPLE)
+  - **Exists süzgeci** ([Not] Exists): referans alan önceden yüklenen alanlardan seçilir.
+  - **WHILE**
+  - **Anahtar** (bileşik anahtar, istenirse AutoNumber)
+- **Düğüm kartı** açık seçenekleri rozet olarak gösterir.
+- **Qlik kuralları denetlenir:**
+  - GROUP BY ile `*` kullanılamaz; grupta olmayan ve toplanmayan alan hata verir.
+  - Sıralama olmadan pencere ifadesi uyarı verir.
+  - WHERE ile WHILE birlikte uyarı verir.
+  - Exists'in referans alanı önceden yüklenmiyorsa uyarı verir.
+  - SAMPLE oranı ve FIRST sayısı doğrulanır.
+  - QVD okumasının optimize olmaktan çıktığı durumlar bilgi olarak gösterilir.
+- **ORDER BY yalnızca RESIDENT'ta geçerlidir.** Dosya, QVD, SQL ve INLINE yüklemelerinde sıralama tablo yüklendikten sonra ikinci bir sıralı geçişle yapılır (`RENAME → TransformAs('Sirala') → DROP`); pencere ifadeleri bu geçişte hesaplanır. Transform'da sıralama tek geçiştir; GROUP BY ile pencere birlikteyse iki geçiş yapılır.
+- **Yetki:** Her seçenek bir parametredir (distinct, groupBy, orderBy, pencere, limitTur, limitDeger, existsRefAlan, existsAlan, existsNot, whileCond, anahtarAd, anahtarParcalar, anahtarAyrac, anahtarAutoNumber). Yönetici kuralıyla gizlenir (seçenek görünmez) ya da kilitlenir. Kural kaynağı: `Flow_<Bileşen>_<parametre>`.
+- **Eski ayrı bileşenler** (Distinct, Sort, RowWindow, Limit, FilterExists, AutoNumberKey, Aggregate, WhileLoop) palette görünmez. Eski akışlarda çalışmaya devam ederler ve analizde nereye taşındıklarını söyleyen bilgi mesajı çıkar. Palette arandıklarında da yeni yerleri gösterilir.
+- **Kütüphane sürümü 16:** yükleme SUB'larına `vOn` (DISTINCT), `vSon` (GROUP BY/ORDER BY) ve `vWhile` eklendi. Sunucudaki `Lineage.qvs` güncellenmelidir; eski sürüm include edilirse script uyarı yazar.
+- **Kolon lineage** anahtar ve pencere alanlarının kaynağını da izler. Ham script dışa aktarımı seçenekleri düz Qlik söz dizimiyle yazar.
+
 ## Geliştirme
 
 ```bash

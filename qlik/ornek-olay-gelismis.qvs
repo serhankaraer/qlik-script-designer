@@ -13,8 +13,8 @@ SET vLinGecmis = 1;
 SET vLinBellek = 1;
 SET vLinBellekKatsayi = 1;
 $(Must_Include=lib://Meta/Lineage.qvs);
-IF '$(vLinKutuphaneSurum)' <> '15' THEN
-  TRACE ##LIN UYARI: lib://Meta/Lineage.qvs eski sürüm ($(vLinKutuphaneSurum)), tasarımcı 15 bekliyor. Dosyayı tasarımcıdaki Lineage.qvs ile güncelleyin.;
+IF '$(vLinKutuphaneSurum)' <> '16' THEN
+  TRACE ##LIN UYARI: lib://Meta/Lineage.qvs eski sürüm ($(vLinKutuphaneSurum)), tasarımcı 16 bekliyor. Dosyayı tasarımcıdaki Lineage.qvs ile güncelleyin.;
 END IF
 
 // ── [1] SetVariable
