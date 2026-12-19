@@ -572,6 +572,19 @@ yazılmaz; `$()` değişkenleri açılmış haliyle reload log'unda iki işaret 
 - **Arayüz:** sağ tık menüsü her yerde kapalı; mini harita kapatılır/köşeden köşeye taşınır (tuvaldeki zoom düğmelerinin
   altında); sol panel, akış tuvali ve alt panel tam ekran açılır (⛶, Esc ile çıkış, diğer panellerin boyutu korunur).
 
+### v1.6: Qlik script renklendirme ve sözdizimi denetimi (2026-12-19)
+
+- **Serbest metin kutuları artık Qlik script editörü gibi.** Alanlar, ifadeler, WHERE, GROUP BY, özel script ve SQL kutuları CodeMirror 6 ile açılır:
+  - **Renklendirme:** anahtar kelime, fonksiyon, metin, alan adı (`[..]`, `".."`), `$(değişken)`, sayı ve yorum.
+  - **Otomatik tamamlama:** Qlik fonksiyonları (grubuyla), anahtar kelimeler ve bileşene gelen giriş alanları.
+  - **Yazarken uyarı:** kapanmamış tırnak, yorum ya da köşeli parantez ile parantez dengesi hata olarak işaretlenir. Bilinmeyen fonksiyon uyarı, eskimiş fonksiyon bilgi olarak gösterilir.
+  - SQL kutularında `--` yorumu tanınır ve veritabanı fonksiyonları için uyarı verilmez.
+- **Sözlük Engine'den gelir.** Sunucu `GetBaseBNF('S')` ile fonksiyon ve anahtar kelime listesini çeker. `GetBaseBNFHash` değişmedikçe yeniden çekmez; listeyi `data/qlik-sozluk.json` dosyasında önbellekte tutar. Engine'e ulaşılamazsa gömülü liste kullanılır. Uç nokta: `GET /api/script/sozluk`.
+- **Kesin denetim Engine ile yapılır.** Kontroller sekmesindeki "Qlik Engine ile sözdizimini denetle" düğmesi, script'i oturum uygulamasında `CheckScriptSyntax` ile denetler; hiçbir şey çalıştırılmaz. Hatalar `##QSD` işaretleri üzerinden bileşene eşlenir; tıklayınca bileşen seçilir. Uç nokta: `POST /api/script/denetle`.
+- **Hatalı script Qlik'e gitmez.** "Qlik'e gönder", otomatik aktarım ve önizleme önce sözdizimini denetler. Hata varsa durur ve `SYNTAX` hatasıyla bileşen ile satırı gösterir. Engine denetimi çalışamazsa (bağlantı hatası) gönderim eskisi gibi devam eder.
+- Üretilen script paneli de aynı renklendirmeyi kullanır.
+- **Gerçek Qlik'te denenmedi:** Engine'in sekme ve satır numaralarının 0 tabanlı olduğu varsayıldı; ilk gerçek denemede doğrulanmalı.
+
 ## Geliştirme
 
 ```bash
