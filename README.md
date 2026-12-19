@@ -614,7 +614,7 @@ Serhan'ın kararı: WHERE/WHILE ve Distinct, Order By, Group By, RowWindow, Limi
 ### v1.8: Bulgular (2026-12-19)
 
 - Kullanımdan kalkan bileşenler (Aggregate, FilterExists, AutoNumberKey, Distinct, Sort, RowWindow, Limit, WhileLoop) tamamen kaldırıldı; bu işler yükleme bileşenlerinin "Seçenekler" bölümünde.
-- Ad değişiklikleri: Transform → **Resident**, SetVariable → **Variable**, QvdSil → **DeleteQvd**. Yetki kaynak adları etiketten türediği için `Transform_Transform_*` kuralları artık `Transform_Resident_*`, `Flow_Setvariable_*` kuralları `Flow_Variable_*`, QvdSil kuralları `Output_DeleteQvd_*` olmalı.
+- Ad değişiklikleri: Transform → **Resident**, SetVariable → **Variable**, QvdSil → **DeleteQvd**. Yetki kaynak adları etiketten türer (eski adlı kurallar otomatik uyar, aşağıya bakın).
 - Variable: bir bileşende birden çok LET/SET değişkeni; akışta hepsi liste olarak görünür.
 - MasterCalendar "başlangıç–bitiş" modunda giriş yok, tarih alanı varsayılanı `Tarih` (önizleme artık çalışır).
 - Önizleme/Çalıştır: yalnız akışın sonunda kalan tablolar gösterilir (ara tablolar düşer). Önizleme limiti her kaynaktan sonra `NoOfRows` ile ayrıca kesilir (FIRST uygulanmasa da).
@@ -624,6 +624,9 @@ Serhan'ın kararı: WHERE/WHILE ve Distinct, Order By, Group By, RowWindow, Limi
 - Sağ ayar paneli tam ekran; alt panelin daralt düğmesi yan paneller gibi.
 - Mapping: görünür bağlantı noktası yok; LoadMap çıkışından sürüklerken hedef bileşenin tamamı bırakma alanı olur. Bir bileşene birden çok mapping, bir mapping birden çok bileşene bağlanabilir; PrecedingLoad da mapping alabilir.
 - Akış ayarlarında **Akış yönü**: Soldan sağa (varsayılan) / Yukarıdan aşağıya. Bağlantısız adımların numarası bu yöne göre verilir; ⊞ düğmesi akışı bu yöne göre otomatik yerleştirir (çalışma sırası korunur).
+- Script paneli ertelenmiş (asenkron) güncellenir: yazılan karakter önce ekrana basılır, script üretimi ve panel boşta güncellenir (6x yavaşlatılmış işlemcide tuş gecikmesi 95 ms → 49 ms).
+- Bileşen adları her dilde İngilizce: Özel script → **CustomScript**, Grup → **Group**, AiBilgileri → **AiInfo**. Yetki kaynakları: `Flow_Ozelscript_*` → `Flow_CustomScript_*`, `Flow_Grup_*` → `Flow_Group_*`, `Model_AiBilgileri_*` → `Model_AiInfo_*`; ayrıca `Transform_Transform_*` → `Transform_Resident_*`, `Flow_Setvariable_*` → `Flow_Variable_*`, `Output_QvdSil_*` → `Output_DeleteQvd_*`. Eski adlarla yazılmış kurallar otomatik olarak yeni adlara uyar (core/kurallar.ts kaynakGoc); yetki.json'u elle değiştirmek gerekmez.
+- **Arayüz dili:** üst çubukta, giriş ve yönetim ekranında dil seçici (TR / EN, tarayıcıda saklanır, akış korunarak anında değişir). Kaynak dil Türkçe; metnin kendisi anahtardır. Dil dosyası `web/src/dil/en.json` ({"Türkçe metin": "çeviri"}). Yeni dil: `web/src/dil/<kod>.json` + `ui/dil.ts` DILLER listesine bir satır. Eksik çevirileri listelemek: `cd web && npx vite-node tools/dil-kontrol.ts`. Çevrilenler: tüm ekran metinleri, bileşen açıklama/form alanları, kontroller (hata/uyarı mesajları), yetki mesajları. Henüz Türkçe kalanlar: Yardım penceresindeki uzun açıklamalar, kolon lineage dönüşüm açıklamaları, sunucudan gelen hata metinleri; üretilen script'teki yorum ve TRACE satırları bilerek Türkçe.
 - Lineage.qvs değişmedi (sürüm 16).
 
 ## Geliştirme

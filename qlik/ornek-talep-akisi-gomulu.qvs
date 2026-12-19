@@ -758,7 +758,7 @@ SUB LineageKapat
 END SUB
 ///$tab Tasarımcı (adımlar)
 
-// ── [1] AiBilgileri
+// ── [1] AiInfo
 LET vAI_Aktif = 'Evet';
 LET vAI_Konu = 'Teknoloji talepleri';
 LET vAI_Aciklama = 'Jira ve TFS taleplerinin takım bazında sayısı ve açılış tarihleri.';

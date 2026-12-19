@@ -17,7 +17,7 @@ IF '$(vLinKutuphaneSurum)' <> '16' THEN
   TRACE ##LIN UYARI: lib://Meta/Lineage.qvs eski sürüm ($(vLinKutuphaneSurum)), tasarımcı 16 bekliyor. Dosyayı tasarımcıdaki Lineage.qvs ile güncelleyin.;
 END IF
 
-// ── [1] AiBilgileri
+// ── [1] AiInfo
 LET vAI_Aktif = 'Evet';
 LET vAI_Konu = 'Teknoloji talepleri';
 LET vAI_Aciklama = 'Jira ve TFS taleplerinin takım bazında sayısı ve açılış tarihleri.';
