@@ -611,6 +611,21 @@ Serhan'ın kararı: WHERE/WHILE ve Distinct, Order By, Group By, RowWindow, Limi
 - **Kütüphane sürümü 16:** yükleme SUB'larına `vOn` (DISTINCT), `vSon` (GROUP BY/ORDER BY) ve `vWhile` eklendi. Sunucudaki `Lineage.qvs` güncellenmelidir; eski sürüm include edilirse script uyarı yazar.
 - **Kolon lineage** anahtar ve pencere alanlarının kaynağını da izler. Ham script dışa aktarımı seçenekleri düz Qlik söz dizimiyle yazar.
 
+### v1.8: Bulgular (2026-12-19)
+
+- Kullanımdan kalkan bileşenler (Aggregate, FilterExists, AutoNumberKey, Distinct, Sort, RowWindow, Limit, WhileLoop) tamamen kaldırıldı; bu işler yükleme bileşenlerinin "Seçenekler" bölümünde.
+- Ad değişiklikleri: Transform → **Resident**, SetVariable → **Variable**, QvdSil → **DeleteQvd**. Yetki kaynak adları etiketten türediği için `Transform_Transform_*` kuralları artık `Transform_Resident_*`, `Flow_Setvariable_*` kuralları `Flow_Variable_*`, QvdSil kuralları `Output_DeleteQvd_*` olmalı.
+- Variable: bir bileşende birden çok LET/SET değişkeni; akışta hepsi liste olarak görünür.
+- MasterCalendar "başlangıç–bitiş" modunda giriş yok, tarih alanı varsayılanı `Tarih` (önizleme artık çalışır).
+- Önizleme/Çalıştır: yalnız akışın sonunda kalan tablolar gösterilir (ara tablolar düşer). Önizleme limiti her kaynaktan sonra `NoOfRows` ile ayrıca kesilir (FIRST uygulanmasa da).
+- Veri modeli rolleri: Metrik, Boyut, Link (`COMMENT TABLE 'role=link'`).
+- Serbest alanlar (WHERE, GROUP BY, ORDER BY, WHILE, koşullar, değerler) çok satırlı; Qlik ifadeleri odak kaybında ve ⇥ ile biçimlenir (core/bicimle.ts).
+- Üretilen script: beyaz zemin, Qlik benzeri renkler, yalnız görünen satırları renklendiren CodeMirror görünümü (yazarken yavaşlama giderildi).
+- Sağ ayar paneli tam ekran; alt panelin daralt düğmesi yan paneller gibi.
+- Mapping: görünür bağlantı noktası yok; LoadMap çıkışından sürüklerken hedef bileşenin tamamı bırakma alanı olur. Bir bileşene birden çok mapping, bir mapping birden çok bileşene bağlanabilir; PrecedingLoad da mapping alabilir.
+- Akış ayarlarında **Akış yönü**: Soldan sağa (varsayılan) / Yukarıdan aşağıya. Bağlantısız adımların numarası bu yöne göre verilir; ⊞ düğmesi akışı bu yöne göre otomatik yerleştirir (çalışma sırası korunur).
+- Lineage.qvs değişmedi (sürüm 16).
+
 ## Geliştirme
 
 ```bash

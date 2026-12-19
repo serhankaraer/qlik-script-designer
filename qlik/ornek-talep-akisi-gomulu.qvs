@@ -816,7 +816,7 @@ CALL LoadMap('TakimMap', 'lib://Meta/Takim_Esleme.qvd');
 SET vLinSablon = ;
 TRACE ##QSD takimmap BITTI;
 
-// ── [6] Transform: Talep
+// ── [6] Resident: Talep
 TRACE ##QSD talep BASLA;
 SET vLinDugum = talep;
 SET vF =
