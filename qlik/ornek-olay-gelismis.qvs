@@ -13,6 +13,9 @@ SET vLinGecmis = 1;
 SET vLinBellek = 1;
 SET vLinBellekKatsayi = 1;
 $(Must_Include=lib://Meta/Lineage.qvs);
+IF '$(vLinKutuphaneSurum)' <> '15' THEN
+  TRACE ##LIN UYARI: lib://Meta/Lineage.qvs eski sürüm ($(vLinKutuphaneSurum)), tasarımcı 15 bekliyor. Dosyayı tasarımcıdaki Lineage.qvs ile güncelleyin.;
+END IF
 
 // ── [1] SetVariable
 //    Analiz başlangıç tarihi
@@ -157,7 +160,7 @@ SET vF = SLA_Baslangic, SLA_Bitis;
 CALL IntervalMatch('SLA_Kopru', 'SLA');
 TRACE ##QSD im BITTI;
 
-// ── [12] JoinTo: SLA
+// ── [12] Join: SLA
 //    Köprüyü SLA tablosuna kat
 TRACE ##QSD slaj BASLA;
 SET vLinDugum = slaj;

@@ -13,6 +13,9 @@ SET vLinGecmis = 1;
 SET vLinBellek = 1;
 SET vLinBellekKatsayi = 1;
 $(Must_Include=lib://Meta/Lineage.qvs);
+IF '$(vLinKutuphaneSurum)' <> '15' THEN
+  TRACE ##LIN UYARI: lib://Meta/Lineage.qvs eski sürüm ($(vLinKutuphaneSurum)), tasarımcı 15 bekliyor. Dosyayı tasarımcıdaki Lineage.qvs ile güncelleyin.;
+END IF
 
 // ── [1] AiBilgileri
 LET vAI_Aktif = 'Evet';
@@ -51,7 +54,7 @@ CALL LoadQvd('Talep_TFS', 'lib://QVD/TFS_WorkItem.qvd');
 SET vLinSablon = ;
 TRACE ##QSD tfs BITTI;
 
-// ── [4] ConcatTo: Talep_Jira
+// ── [4] Concat: Talep_Jira
 //    İki kaynağın talepleri tek tabloda
 TRACE ##QSD birlesik BASLA;
 SET vLinDugum = birlesik;
@@ -94,7 +97,7 @@ CALL LoadQvd('Takim', 'lib://QVD/Takim.qvd');
 SET vLinSablon = ;
 TRACE ##QSD takim BITTI;
 
-// ── [8] JoinTo: Talep
+// ── [8] Join: Talep
 TRACE ##QSD join BASLA;
 SET vLinDugum = join;
 CALL JoinTo('Talep', 'Takim', 'Left', 'TakimKodu');

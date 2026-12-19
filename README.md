@@ -535,6 +535,43 @@ yazılmaz; `$()` değişkenleri açılmış haliyle reload log'unda iki işaret 
 
 ---
 
+### v1.5: kullanım bulguları (2026-12-19)
+
+- **Adlar:** JoinTo → **Join**, ConcatTo → **Concat**, KeepTo → **Keep**, AutoGenerate → **LoadAutoGenerate**. Akış JSON'undaki
+  tür adları (`join`, `concat`, `keepTo`, `autoGenerate`) ve kütüphane SUB adları değişmedi; eski akışlar olduğu gibi açılır.
+- **LoadInline:** Alanlar (ifade yazılabilir, varsayılan `*`) ve Koşul kutusu var. LoadInline ve LoadAutoGenerate'in üstüne
+  PrecedingLoad konabilir.
+- **Alan biçimlendirici:** Alan listesi kutuları (Alanlar, GROUP BY, anahtar parçaları …) odaktan çıkınca biçimlenir: satır
+  sonundaki virgüller atılır, aynı satıra virgülle yazılan alanlar ayrı satırlara bölünür (parantez/tırnak içindeki virgüller
+  bölünmez). Kutunun altındaki "Biçimlendir" ile elle de çalışır.
+- **Concat çoklu kaynak:** "kaynaklar" girişine istenen kadar tablo bağlanır; her biri sırayla hedefe eklenir ve düşer.
+- **Mapping her yükleme bileşeninde:** LoadQvd, LoadFile, LoadSQL, LoadFolder, LoadInline, LoadAutoGenerate, Aggregate,
+  LoadParquet, LoadXmlJsonHtml, LoadRest, LoadFromField, IncrementalLoad ve PartialReload'da "mapping" girişi var.
+  `ApplyMap('X', …)` kullanılıp X bağlı değilse hata (bağlantı, mapping'in önce yüklenmesini garanti eder).
+- **MasterCalendar:** aralık ya bağlı tablodaki tarih alanının min-max'ı ya da başlangıç/bitiş ifadesi
+  (`MakeDate(2020,1,1)`, `Today()` …). Süzme koşulu takvim alanlarını kullanabilir (`IsGunuMu = 1`). Yeni SUB:
+  `MasterCalendarAralik`.
+- **SectionAccess karma kaynak:** yetki parçaları INLINE, QVD ve SQL karışık; alt alta eklenir (alanlar aynı ve büyük harf
+  olmalı). QVD/SQL değerleri `Upper()` ile büyük harfe çevrilir. Eski tek kaynaklı akışlar okunur.
+- **Elle drop denetimi:** "Modelde kalsın" işaretli tablo sonra DropTable bileşeniyle ya da Özel script'te `DROP TABLE` ile
+  düşürülürse hata. İşaretsiz tablolar zaten son kullanıldıkları adımdan hemen sonra otomatik düşer (bellek en erken boşalır).
+- **Tablo rolleri:** Veri modeli ekranında her tablo "Ölçü (fact)" ya da "Boyut" olarak işaretlenir; script sonunda
+  `COMMENT TABLE [T] WITH 'role=measure|dimension'` yazılır (aynı tabloda CommentTable varsa açıklaması korunur).
+- **Veri modeli ekranı:** tablolar sürüklenir (konumlar akışta `settings.modelKonum` olarak saklanır, akış sürümünü
+  değiştirmez), görünüm Tüm kolonlar / Yalnız anahtarlar / Yalnız tablo adı, "Otomatik yerleşim" (en çok ilişkili tablo
+  ortada). İlişki çizgileri anahtar kolon satırından çıkar ve tabloların üstünde çizilir; kolonlar tek hizada.
+- **Kolon lineage ekranı:** hedefler solda liste (modeldeki tablolar, yazılan QVD'ler, diğer dosyalar).
+- **Önizleme (Çalıştır):** satır limiti LoadInline, LoadAutoGenerate, LoadParquet, LoadXmlJsonHtml, LoadRest ve LoadFromField
+  için de uygulanır; önizleme kütüphaneyi her zaman gömülü kullanır (sunucudaki eski Lineage.qvs limitsiz yüklemeye yol
+  açmasın). Genel limitin altında kapsamdaki her kaynak listelenir ve tek tek limit verilir (tarayıcıda akış adına göre
+  saklanır); bileşenlerdeki eski "Önizleme limiti" alanı kaldırıldı. Varsayılan sonuç, seçili bileşenler çalıştıktan
+  sonraki modeldir (join/concat kaynakları ve DropTable ile düşenler görünmez); "Düşürülen ara tabloları da göster" ile eski
+  davranış. Reload hatasında artık "HTTP 201" yerine hata satırları ve log görünür.
+- **Kütüphane sürümü:** Lineage.qvs `vLinKutuphaneSurum = 15` tanımlar; Must_Include modunda sürüm farklıysa reload log'una
+  uyarı yazılır. Sunucudaki `lib://Meta/Lineage.qvs` dosyasını bu sürümdeki `qlik/Lineage.qvs` ile güncelleyin.
+- **Arayüz:** sağ tık menüsü her yerde kapalı; mini harita kapatılır/köşeden köşeye taşınır (tuvaldeki zoom düğmelerinin
+  altında); sol panel, akış tuvali ve alt panel tam ekran açılır (⛶, Esc ile çıkış, diğer panellerin boyutu korunur).
+
 ## Geliştirme
 
 ```bash

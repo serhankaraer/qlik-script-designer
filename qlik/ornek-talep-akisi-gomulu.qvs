@@ -21,6 +21,8 @@ SET vLinBellekKatsayi = 1;
 //            ... CALL LoadQvd(...) ...
 //            CALL LineageKapat;
 // =====================================================================
+// Kütüphane sürümü: tasarımcının ürettiği script bunu bekler; eski Lineage.qvs'de yeni SUB'lar yoktur.
+SET vLinKutuphaneSurum = 15;
 IF Len('$(vLinDir)') = 0 THEN
   LET vLinDir = 'lib://Meta';
 END IF
@@ -239,19 +241,22 @@ SUB AutoGen(pHedef, pAdet)
   // vF: ifadeler (RecNo(), IterNo() ...), vWhile: WHILE ... (opsiyonel)
   CALL _Basla('$(pHedef)');
   IF IsNull(TableNumber('$(pHedef)')) THEN
-    [$(pHedef)]: NoConcatenate LOAD $(vF) AutoGenerate $(pAdet) $(vWhile);
+    [$(pHedef)]: NoConcatenate $(vLim) $(vPL) LOAD $(vF) AutoGenerate $(pAdet) $(vWhile);
   ELSE
-    Concatenate([$(pHedef)]) LOAD $(vF) AutoGenerate $(pAdet) $(vWhile);
+    Concatenate([$(pHedef)]) $(vLim) $(vPL) LOAD $(vF) AutoGenerate $(pAdet) $(vWhile);
   END IF
   CALL _Bitir('AutoGenerate', '$(pHedef)', '$(pAdet) satır');
   SET vWhile = ;
+  SET vPL = ;
+  SET vLim = ;
 END SUB
 
 SUB LoadFromField(pHedef, pKaynakTablo, pAlan)
   // Alan içindeki metni (JSON/XML/CSV) tablo olarak açar. vF, vFmt
   CALL _Basla('$(pHedef)');
-  [$(pHedef)]: NoConcatenate LOAD $(vF) FROM_FIELD ($(pKaynakTablo), $(pAlan)) ($(vFmt));
+  [$(pHedef)]: NoConcatenate $(vLim) LOAD $(vF) FROM_FIELD ($(pKaynakTablo), $(pAlan)) ($(vFmt));
   CALL _Bitir('LoadFromField', '$(pHedef)', '$(pKaynakTablo).$(pAlan)');
+  SET vLim = ;
 END SUB
 
 SUB LoadMap(pMap, pDosya)
@@ -480,12 +485,31 @@ SUB MasterCalendar(pTakvim, pKaynakTablo, pTarih)
   IF Len('$(vLinMin)') = 0 THEN
     TRACE ##LIN UYARI: $(pKaynakTablo).$(pTarih) boş, takvim üretilmedi;
   ELSE
-    [$(pTakvim)]: NoConcatenate
-    LOAD *, $(vF);
-    LOAD Date($(vLinMin) + IterNo() - 1) as [$(pTarih)]
-    AutoGenerate 1 While $(vLinMin) + IterNo() - 1 <= $(vLinMax);
+    CALL _TakvimUret('$(pTakvim)', '$(pTarih)');
   END IF
   CALL _Bitir('MasterCalendar', '$(pTakvim)', '$(pKaynakTablo).$(pTarih)');
+  SET vW = ;
+END SUB
+
+// Başlangıç ve bitiş tarihiyle takvim: vLinMin / vLinMax (gün sayısı) çağırmadan önce hesaplanır.
+SUB MasterCalendarAralik(pTakvim, pTarih)
+  CALL _Basla('$(pTakvim)');
+  IF Len('$(vLinMin)') = 0 or Len('$(vLinMax)') = 0 THEN
+    TRACE ##LIN UYARI: takvim başlangıç ya da bitiş tarihi boş, takvim üretilmedi;
+  ELSE
+    CALL _TakvimUret('$(pTakvim)', '$(pTarih)');
+  END IF
+  CALL _Bitir('MasterCalendar', '$(pTakvim)', 'aralik $(vLinMin)-$(vLinMax)');
+  SET vW = ;
+END SUB
+
+// vF: türetilecek alanlar, vW: WHERE (takvim alanlarına göre süzme, opsiyonel)
+SUB _TakvimUret(pTakvim, pTarih)
+  [$(pTakvim)]: NoConcatenate
+  LOAD * $(vW);
+  LOAD *, $(vF);
+  LOAD Date($(vLinMin) + IterNo() - 1) as [$(pTarih)]
+  AutoGenerate 1 While $(vLinMin) + IterNo() - 1 <= $(vLinMax);
 END SUB
 
 SUB IncrementalSonTarih(pQvd, pTarih)
@@ -749,7 +773,7 @@ CALL LoadQvd('Talep_TFS', 'lib://QVD/TFS_WorkItem.qvd');
 SET vLinSablon = ;
 TRACE ##QSD tfs BITTI;
 
-// ── [4] ConcatTo: Talep_Jira
+// ── [4] Concat: Talep_Jira
 //    İki kaynağın talepleri tek tabloda
 TRACE ##QSD birlesik BASLA;
 SET vLinDugum = birlesik;
@@ -792,7 +816,7 @@ CALL LoadQvd('Takim', 'lib://QVD/Takim.qvd');
 SET vLinSablon = ;
 TRACE ##QSD takim BITTI;
 
-// ── [8] JoinTo: Talep
+// ── [8] Join: Talep
 TRACE ##QSD join BASLA;
 SET vLinDugum = join;
 CALL JoinTo('Talep', 'Takim', 'Left', 'TakimKodu');
