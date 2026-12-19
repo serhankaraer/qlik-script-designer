@@ -6,7 +6,7 @@
 //            CALL LineageKapat;
 // =====================================================================
 // Kütüphane sürümü: tasarımcının ürettiği script bunu bekler; eski Lineage.qvs'de yeni SUB'lar yoktur.
-SET vLinKutuphaneSurum = 15;
+SET vLinKutuphaneSurum = 16;
 IF Len('$(vLinDir)') = 0 THEN
   LET vLinDir = 'lib://Meta';
 END IF
@@ -44,6 +44,8 @@ SET vJCapraz = 0;
 SET vMod = ;
 SET vWhile = ;
 SET vOrder = ;
+SET vOn = ;
+SET vSon = ;
 SET vSF = ;
 
 [_Lineage]:
@@ -156,28 +158,34 @@ SUB LoadQvd(pHedef, pDosya)
   // vF: alan listesi, vW: WHERE ... (opsiyonel)
   CALL _Basla('$(pHedef)');
   IF IsNull(TableNumber('$(pHedef)')) THEN
-    [$(pHedef)]: NoConcatenate $(vLim) $(vPL) LOAD $(vF) FROM [$(pDosya)] (qvd) $(vW);
+    [$(pHedef)]: NoConcatenate $(vLim) $(vPL) LOAD $(vOn) $(vF) FROM [$(pDosya)] (qvd) $(vW) $(vWhile) $(vSon);
   ELSE
-    Concatenate([$(pHedef)]) $(vLim) $(vPL) LOAD $(vF) FROM [$(pDosya)] (qvd) $(vW);
+    Concatenate([$(pHedef)]) $(vLim) $(vPL) LOAD $(vOn) $(vF) FROM [$(pDosya)] (qvd) $(vW) $(vWhile) $(vSon);
   END IF
   CALL _Bitir('LoadQvd', '$(pHedef)', '$(pDosya)');
   SET vW = ;
   SET vPL = ;
   SET vLim = ;
+  SET vOn = ;
+  SET vSon = ;
+  SET vWhile = ;
 END SUB
 
 SUB LoadFile(pHedef, pDosya)
   // vF: alan listesi, vFmt: dosya biçimi (ör. txt, utf8, embedded labels, delimiter is ';'), vW: WHERE ...
   CALL _Basla('$(pHedef)');
   IF IsNull(TableNumber('$(pHedef)')) THEN
-    [$(pHedef)]: NoConcatenate $(vLim) $(vPL) LOAD $(vF) FROM [$(pDosya)] ($(vFmt)) $(vW);
+    [$(pHedef)]: NoConcatenate $(vLim) $(vPL) LOAD $(vOn) $(vF) FROM [$(pDosya)] ($(vFmt)) $(vW) $(vWhile) $(vSon);
   ELSE
-    Concatenate([$(pHedef)]) $(vLim) $(vPL) LOAD $(vF) FROM [$(pDosya)] ($(vFmt)) $(vW);
+    Concatenate([$(pHedef)]) $(vLim) $(vPL) LOAD $(vOn) $(vF) FROM [$(pDosya)] ($(vFmt)) $(vW) $(vWhile) $(vSon);
   END IF
   CALL _Bitir('LoadFile', '$(pHedef)', '$(pDosya)');
   SET vW = ;
   SET vPL = ;
   SET vLim = ;
+  SET vOn = ;
+  SET vSon = ;
+  SET vWhile = ;
 END SUB
 
 SUB LoadFolder(pHedef, pKlasor, pDesen)
@@ -188,9 +196,9 @@ SUB LoadFolder(pHedef, pKlasor, pDesen)
     LET vLinDosyaEk = If(Len('$(vLinTur)') > 0, '/', '') & 'dosya#$(vLinDosyaNo)';
     CALL _Basla('$(pHedef)');
     IF IsNull(TableNumber('$(pHedef)')) THEN
-      [$(pHedef)]: NoConcatenate $(vLim) $(vPL) LOAD $(vF) FROM [$(_qsd_dosya)] ($(vFmt)) $(vW);
+      [$(pHedef)]: NoConcatenate $(vLim) $(vPL) LOAD $(vOn) $(vF) FROM [$(_qsd_dosya)] ($(vFmt)) $(vW) $(vWhile) $(vSon);
     ELSE
-      Concatenate([$(pHedef)]) $(vLim) $(vPL) LOAD $(vF) FROM [$(_qsd_dosya)] ($(vFmt)) $(vW);
+      Concatenate([$(pHedef)]) $(vLim) $(vPL) LOAD $(vOn) $(vF) FROM [$(_qsd_dosya)] ($(vFmt)) $(vW) $(vWhile) $(vSon);
     END IF
     CALL _Bitir('LoadFolder', '$(pHedef)', '$(_qsd_dosya)');
   NEXT
@@ -201,6 +209,9 @@ SUB LoadFolder(pHedef, pKlasor, pDesen)
   SET vW = ;
   SET vPL = ;
   SET vLim = ;
+  SET vOn = ;
+  SET vSon = ;
+  SET vWhile = ;
 END SUB
 
 SUB LoadSQLAs(pIslem, pHedef, pKaynak, pBuffer)
@@ -208,13 +219,17 @@ SUB LoadSQLAs(pIslem, pHedef, pKaynak, pBuffer)
   // pBuffer: 'Buffer' ya da ''. Tablo varsa üstüne eklenir (döngüde kullanılabilir).
   CALL _Basla('$(pHedef)');
   IF IsNull(TableNumber('$(pHedef)')) THEN
-    [$(pHedef)]: NoConcatenate $(vLim) $(vPL) LOAD $(vF); $(pBuffer) SQL $(vSQL);
+    [$(pHedef)]: NoConcatenate $(vLim) $(vPL) LOAD $(vOn) $(vF) $(vW) $(vSon); $(pBuffer) SQL $(vSQL);
   ELSE
-    Concatenate([$(pHedef)]) $(vLim) $(vPL) LOAD $(vF); $(pBuffer) SQL $(vSQL);
+    Concatenate([$(pHedef)]) $(vLim) $(vPL) LOAD $(vOn) $(vF) $(vW) $(vSon); $(pBuffer) SQL $(vSQL);
   END IF
   CALL _Bitir('$(pIslem)', '$(pHedef)', '$(pKaynak)');
   SET vPL = ;
   SET vLim = ;
+  SET vW = ;
+  SET vOn = ;
+  SET vSon = ;
+  SET vWhile = ;
 END SUB
 
 SUB LoadSQL(pHedef, pKaynak)
@@ -225,14 +240,17 @@ SUB AutoGen(pHedef, pAdet)
   // vF: ifadeler (RecNo(), IterNo() ...), vWhile: WHILE ... (opsiyonel)
   CALL _Basla('$(pHedef)');
   IF IsNull(TableNumber('$(pHedef)')) THEN
-    [$(pHedef)]: NoConcatenate $(vLim) $(vPL) LOAD $(vF) AutoGenerate $(pAdet) $(vWhile);
+    [$(pHedef)]: NoConcatenate $(vLim) $(vPL) LOAD $(vOn) $(vF) AutoGenerate $(pAdet) $(vW) $(vWhile) $(vSon);
   ELSE
-    Concatenate([$(pHedef)]) $(vLim) $(vPL) LOAD $(vF) AutoGenerate $(pAdet) $(vWhile);
+    Concatenate([$(pHedef)]) $(vLim) $(vPL) LOAD $(vOn) $(vF) AutoGenerate $(pAdet) $(vW) $(vWhile) $(vSon);
   END IF
   CALL _Bitir('AutoGenerate', '$(pHedef)', '$(pAdet) satır');
   SET vWhile = ;
   SET vPL = ;
   SET vLim = ;
+  SET vW = ;
+  SET vOn = ;
+  SET vSon = ;
 END SUB
 
 SUB LoadFromField(pHedef, pKaynakTablo, pAlan)
@@ -257,10 +275,14 @@ SUB TransformAs(pIslem, pHedef, pKaynakTablo)
   CALL _KaynakAlanlari('$(pKaynakTablo)');
   CALL _Basla('$(pHedef)');
   LET vLinKaynakAlan = '$(vLinKaynakAlanTmp)';
-  [$(pHedef)]: NoConcatenate $(vPL) LOAD $(vF) RESIDENT [$(pKaynakTablo)] $(vW);
+  [$(pHedef)]: NoConcatenate $(vLim) $(vPL) LOAD $(vOn) $(vF) RESIDENT [$(pKaynakTablo)] $(vW) $(vWhile) $(vSon);
   CALL _Bitir('$(pIslem)', '$(pHedef)', '$(pKaynakTablo)');
   SET vW = ;
   SET vPL = ;
+  SET vLim = ;
+  SET vOn = ;
+  SET vSon = ;
+  SET vWhile = ;
 END SUB
 
 SUB Transform(pHedef, pKaynakTablo)

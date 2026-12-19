@@ -13,8 +13,8 @@ SET vLinGecmis = 1;
 SET vLinBellek = 1;
 SET vLinBellekKatsayi = 1;
 $(Must_Include=lib://Meta/Lineage.qvs);
-IF '$(vLinKutuphaneSurum)' <> '15' THEN
-  TRACE ##LIN UYARI: lib://Meta/Lineage.qvs eski sürüm ($(vLinKutuphaneSurum)), tasarımcı 15 bekliyor. Dosyayı tasarımcıdaki Lineage.qvs ile güncelleyin.;
+IF '$(vLinKutuphaneSurum)' <> '16' THEN
+  TRACE ##LIN UYARI: lib://Meta/Lineage.qvs eski sürüm ($(vLinKutuphaneSurum)), tasarımcı 16 bekliyor. Dosyayı tasarımcıdaki Lineage.qvs ile güncelleyin.;
 END IF
 
 // ── [1] Settings
@@ -123,15 +123,17 @@ TRACE ##QSD csv BITTI;
 TRACE ##QSD kanal BASLA;
 SET vLinDugum = kanal;
 CALL _Basla('Kanal');
-[Kanal]: NoConcatenate $(vLim) $(vPL) LOAD *
+[Kanal]: NoConcatenate $(vLim) $(vPL) LOAD $(vOn) *
 INLINE [
 Kanal, KanalAdi
 T, Telefon
 W, Web
 M, Mobil
-];
+] $(vSon);
 SET vPL = ;
 SET vLim = ;
+SET vOn = ;
+SET vSon = ;
 CALL _Bitir('LoadInline', 'Kanal', 'inline');
 TRACE ##QSD kanal BITTI;
 
