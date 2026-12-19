@@ -629,6 +629,14 @@ Serhan'ın kararı: WHERE/WHILE ve Distinct, Order By, Group By, RowWindow, Limi
 - **Arayüz dili:** üst çubukta, giriş ve yönetim ekranında dil seçici (TR / EN, tarayıcıda saklanır, akış korunarak anında değişir). Kaynak dil Türkçe; metnin kendisi anahtardır. Dil dosyası `web/src/dil/en.json` ({"Türkçe metin": "çeviri"}). Yeni dil: `web/src/dil/<kod>.json` + `ui/dil.ts` DILLER listesine bir satır. Eksik çevirileri listelemek: `cd web && npx vite-node tools/dil-kontrol.ts`. Çevrilenler: tüm ekran metinleri, bileşen açıklama/form alanları, kontroller (hata/uyarı mesajları), yetki mesajları. Henüz Türkçe kalanlar: Yardım penceresindeki uzun açıklamalar, kolon lineage dönüşüm açıklamaları, sunucudan gelen hata metinleri; üretilen script'teki yorum ve TRACE satırları bilerek Türkçe.
 - Lineage.qvs değişmedi (sürüm 16).
 
+### v1.8.1: Düzeltmeler (2026-12-19)
+
+- `%` (ve `$`, `#`, `@`) ile başlayan alan adları (`%LinkKey` gibi) artık tek ad sayılır: renklendirme ve **Biçimlendir** `%`'yi ayırıp `% LinkKey` yazmıyor. Ad kuralı core/fields.ts ile aynı: harf, `_ % # @ $` ile başlar; rakam ve `.` içerebilir.
+- Qlik sözdizimi denetimi (Çalıştır, önizleme, gönderim):
+  - Engine'in `qLineInTab` değeri 1 tabanlı; hata bir alt satırda (ör. `ELSE`) gösteriliyordu, düzeltildi.
+  - Gömülü lineage kütüphanesindeki (`///$tab Lineage`) hatalar gösterilmez ve gönderimi durdurmaz: SUB gövdeleri çalışma anında dolan değişkenlerle çalışır (`LOAD $(vOn) $(vF) FROM [$(pDosya)]`), statik denetim bunları boş görüp yanlış hata verir.
+  - `$(…)` içeren deyimdeki hata ⚠ uyarı olarak gösterilir, gönderimi/önizlemeyi durdurmaz (değişkenin değeri denetimde bilinmez).
+
 ## Geliştirme
 
 ```bash
