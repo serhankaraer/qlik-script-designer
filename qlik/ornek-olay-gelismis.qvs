@@ -8,7 +8,7 @@ LET vLinApp = 'OlayYonetimi';
 LET vLinDir = 'lib://Meta';
 LET vLinAkis = 'Olay yönetimi (gelişmiş örnek)';
 LET vLinKullanici = '';
-SET vLinAkisSurum = b71a6167;
+SET vLinAkisSurum = 8ed9ff08;
 SET vLinGecmis = 1;
 SET vLinBellek = 1;
 SET vLinBellekKatsayi = 1;
@@ -17,26 +17,14 @@ IF '$(vLinKutuphaneSurum)' <> '16' THEN
   TRACE ##LIN UYARI: lib://Meta/Lineage.qvs eski sürüm ($(vLinKutuphaneSurum)), tasarımcı 16 bekliyor. Dosyayı tasarımcıdaki Lineage.qvs ile güncelleyin.;
 END IF
 
-// ── [1] SetVariable
+// ── [1] Variable
 //    Analiz başlangıç tarihi
 TRACE ##QSD var BASLA;
 SET vLinDugum = var;
 LET vYukleBaslangic = MakeDate(2025, 1, 1);
 TRACE ##QSD var BITTI;
 
-// ── [2] LoadQvd: SLA
-TRACE ##QSD sla BASLA;
-SET vLinDugum = sla;
-LET vLinSablon = 'lib://QVD/SLA_Donem.qvd';
-SET vF =
-    SLA_Baslangic,
-    SLA_Bitis,
-    HedefSaat;
-CALL LoadQvd('SLA', 'lib://QVD/SLA_Donem.qvd');
-SET vLinSablon = ;
-TRACE ##QSD sla BITTI;
-
-// ── [3] IncrementalLoad: Olay_Ham
+// ── [2] IncrementalLoad: Olay_Ham
 //    Sadece yeni/değişen olaylar; silinenler anahtar SQL ile düşer
 TRACE ##QSD olay BASLA;
 SET vLinDugum = olay;
@@ -52,27 +40,17 @@ SET vF =
     UPDATED_AT as GuncellemeTarihi,
     RESOLVE_HOURS as CozumSuresiSaat;
 SET vSQL =
-    /* qsd app=OlayYonetimi, akis=Olay yönetimi (gelişmiş örnek), adim=3 */
+    /* qsd app=OlayYonetimi, akis=Olay yönetimi (gelişmiş örnek), adim=2 */
     SELECT * FROM DBO.INCIDENT
     WHERE UPDATED_AT > '$(vLinSonTarihMetin)';
 SET vSQLKeys =
-    /* qsd app=OlayYonetimi, akis=Olay yönetimi (gelişmiş örnek), adim=3 */
+    /* qsd app=OlayYonetimi, akis=Olay yönetimi (gelişmiş örnek), adim=2 */
     SELECT INCIDENT_ID FROM DBO.INCIDENT;
 CALL IncrementalLoad('Olay_Ham', 'lib://QVD/Olay.qvd', 'OlayNo', 'upsertDelete', 'ITSM.DBO.INCIDENT');
 SET vLinSablon = ;
 TRACE ##QSD olay BITTI;
 
-// ── [4] AutoNumberKey: Olay_Key
-TRACE ##QSD key BASLA;
-SET vLinDugum = key;
-SET vF =
-    *,
-    Kaynak & '|' & KaynakTakimId as TakimKey;
-CALL TransformAs('AutoNumberKey', 'Olay_Key', 'Olay_Ham');
-TRACE ##QSD key BITTI;
-CALL DropTable('Olay_Ham');   // otomatik: ara tablo
-
-// ── [5] LoadQvd: Jira_Takim
+// ── [3] LoadQvd: Jira_Takim
 TRACE ##QSD jt BASLA;
 SET vLinDugum = jt;
 LET vLinSablon = 'lib://QVD/Jira_Team.qvd';
@@ -83,7 +61,7 @@ CALL LoadQvd('Jira_Takim', 'lib://QVD/Jira_Team.qvd');
 SET vLinSablon = ;
 TRACE ##QSD jt BITTI;
 
-// ── [6] LoadFolder: TFS_Takim
+// ── [4] LoadFolder: TFS_Takim
 //    Her proje koleksiyonu ayrı QVD
 TRACE ##QSD tt BASLA;
 SET vLinDugum = tt;
@@ -97,7 +75,7 @@ CALL LoadFolder('TFS_Takim', 'lib://QVD/TFS_Area', '*.qvd');
 SET vLinSablon = ;
 TRACE ##QSD tt BITTI;
 
-// ── [7] LoadMap: TakimMap
+// ── [5] LoadMap: TakimMap
 //    Steward onaylı eşleme
 TRACE ##QSD tmap BASLA;
 SET vLinDugum = tmap;
@@ -110,7 +88,7 @@ CALL LoadMap('TakimMap', 'lib://Meta/Takim_Esleme.qvd');
 SET vLinSablon = ;
 TRACE ##QSD tmap BITTI;
 
-// ── [8] ConformedDimension: Takim
+// ── [6] ConformedDimension: Takim
 //    Ortak takım boyutu
 TRACE ##QSD takim BASLA;
 SET vLinDugum = takim;
@@ -134,13 +112,43 @@ TRACE ##QSD takim BITTI;
 CALL DropTable('Jira_Takim');   // otomatik: ara tablo
 CALL DropTable('TFS_Takim');   // otomatik: ara tablo
 
-// ── [9] FilterExists: Olay
-//    Sadece tanımlı takımların olayları
+// ── [7] LoadQvd: SLA
+TRACE ##QSD sla BASLA;
+SET vLinDugum = sla;
+LET vLinSablon = 'lib://QVD/SLA_Donem.qvd';
+SET vF =
+    SLA_Baslangic,
+    SLA_Bitis,
+    HedefSaat;
+CALL LoadQvd('SLA', 'lib://QVD/SLA_Donem.qvd');
+SET vLinSablon = ;
+TRACE ##QSD sla BITTI;
+
+// ── [8] Resident: Olay
+//    Takım anahtarı + sadece tanımlı takımların olayları (Exists)
 TRACE ##QSD filt BASLA;
 SET vLinDugum = filt;
-CALL FilterExists('Olay', 'Olay_Key', 'Takim', 'TakimKey', 'TakimKey', '');
+SET vF =
+    *,
+    Kaynak & '|' & KaynakTakimId as TakimKey;
+SET vW = WHERE Exists(TakimKey, Kaynak & '|' & KaynakTakimId);
+CALL Transform('Olay', 'Olay_Ham');
 TRACE ##QSD filt BITTI;
-CALL DropTable('Olay_Key');   // otomatik: ara tablo
+CALL DropTable('Olay_Ham');   // otomatik: ara tablo
+
+// ── [9] LoadFile: Butce_Genis
+TRACE ##QSD bg BASLA;
+SET vLinDugum = bg;
+LET vLinSablon = 'lib://Dosyalar/Butce.xlsx';
+SET vF =
+    TakimKodu,
+    Ocak,
+    Subat,
+    Mart;
+SET vFmt = ooxml, embedded labels, table is [Butce];
+CALL LoadFile('Butce_Genis', 'lib://Dosyalar/Butce.xlsx');
+SET vLinSablon = ;
+TRACE ##QSD bg BITTI;
 
 // ── [10] CommentField: Olay
 TRACE ##QSD cmt BASLA;
@@ -160,7 +168,19 @@ SET vF = SLA_Baslangic, SLA_Bitis;
 CALL IntervalMatch('SLA_Kopru', 'SLA');
 TRACE ##QSD im BITTI;
 
-// ── [12] Join: SLA
+// ── [12] Crosstable: Butce
+TRACE ##QSD ct BASLA;
+SET vLinDugum = ct;
+SET vF =
+    TakimKodu,
+    Ocak,
+    Subat,
+    Mart;
+CALL Crosstable('Butce', 'Butce_Genis', 'ButceAy', 'ButceTutar', 1);
+TRACE ##QSD ct BITTI;
+CALL DropTable('Butce_Genis');   // otomatik: ara tablo
+
+// ── [13] Join: SLA
 //    Köprüyü SLA tablosuna kat
 TRACE ##QSD slaj BASLA;
 SET vLinDugum = slaj;
@@ -168,7 +188,7 @@ CALL JoinTo('SLA', 'SLA_Kopru', 'Left', 'SLA_Baslangic,SLA_Bitis');
 TRACE ##QSD slaj BITTI;
 CALL DropTable('SLA_Kopru');   // otomatik: ara tablo
 
-// ── [13] MasterCalendar: Takvim
+// ── [14] MasterCalendar: Takvim
 TRACE ##QSD cal BASLA;
 SET vLinDugum = cal;
 SET vF =
@@ -183,44 +203,18 @@ SET vF =
 CALL MasterCalendar('Takvim', 'Olay', 'AcilisTarihi');
 TRACE ##QSD cal BITTI;
 
-// ── [14] Aggregate: TakimOzet
+// ── [15] Resident: TakimOzet
 TRACE ##QSD agg BASLA;
 SET vLinDugum = agg;
+SET vSon = GROUP BY TakimKey;
 SET vF =
     TakimKey,
     Count(OlayNo) as OlaySayisi,
     Avg(CozumSuresiSaat) as OrtCozumSaat;
-SET vG = TakimKey;
-CALL Aggregate('TakimOzet', 'Olay');
+CALL Transform('TakimOzet', 'Olay');
 TRACE ##QSD agg BITTI;
 
-// ── [15] LoadFile: Butce_Genis
-TRACE ##QSD bg BASLA;
-SET vLinDugum = bg;
-LET vLinSablon = 'lib://Dosyalar/Butce.xlsx';
-SET vF =
-    TakimKodu,
-    Ocak,
-    Subat,
-    Mart;
-SET vFmt = ooxml, embedded labels, table is [Butce];
-CALL LoadFile('Butce_Genis', 'lib://Dosyalar/Butce.xlsx');
-SET vLinSablon = ;
-TRACE ##QSD bg BITTI;
-
-// ── [16] Crosstable: Butce
-TRACE ##QSD ct BASLA;
-SET vLinDugum = ct;
-SET vF =
-    TakimKodu,
-    Ocak,
-    Subat,
-    Mart;
-CALL Crosstable('Butce', 'Butce_Genis', 'ButceAy', 'ButceTutar', 1);
-TRACE ##QSD ct BITTI;
-CALL DropTable('Butce_Genis');   // otomatik: ara tablo
-
-// ── [17] ApplyDictionary
+// ── [16] ApplyDictionary
 //    Script sonunda çalışır
 TRACE ##QSD dict BASLA;
 SET vLinDugum = dict;
@@ -238,95 +232,87 @@ CALL LineageKapat;
 
 // ── Kolon lineage: her hedef kolonun kaynağı (tasarımcı akıştan hesapladı)
 [_KolonLineage]:
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'SLA' as _kl_Hedef, 'SLA' as _kl_Tablo, 'SLA_Baslangic' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/SLA_Donem.qvd' as _kl_Kaynak, 'SLA_Baslangic' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '' as _kl_Donusum, 'slaj' as _kl_HedefDugum, 'sla' as _kl_KaynakDugum, '' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takim' as _kl_Hedef, 'Takim' as _kl_Tablo, 'TakimKey' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Team.qvd' as _kl_Kaynak, 'TeamId' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[6] Kaynak & ''|'' & TakimKaynakId as TakimKey' as _kl_Donusum, 'takim' as _kl_HedefDugum, 'jt' as _kl_KaynakDugum, 'takim' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'SLA' as _kl_Hedef, 'SLA' as _kl_Tablo, 'SLA_Bitis' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/SLA_Donem.qvd' as _kl_Kaynak, 'SLA_Bitis' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '' as _kl_Donusum, 'slaj' as _kl_HedefDugum, 'sla' as _kl_KaynakDugum, '' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takim' as _kl_Hedef, 'Takim' as _kl_Tablo, 'TakimKey' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_Area/*.qvd' as _kl_Kaynak, 'AreaPath' as _kl_KaynakKolon, '4' as _kl_KaynakAdim, '[6] Kaynak & ''|'' & TakimKaynakId as TakimKey' as _kl_Donusum, 'takim' as _kl_HedefDugum, 'tt' as _kl_KaynakDugum, 'takim' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'SLA' as _kl_Hedef, 'SLA' as _kl_Tablo, 'HedefSaat' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/SLA_Donem.qvd' as _kl_Kaynak, 'HedefSaat' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '' as _kl_Donusum, 'slaj' as _kl_HedefDugum, 'sla' as _kl_KaynakDugum, '' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takim' as _kl_Hedef, 'Takim' as _kl_Tablo, 'TakimKaynak' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Hesaplanan (ConformedDimension)' as _kl_Kaynak, '''Jira'', ''TFS''' as _kl_KaynakKolon, '6' as _kl_KaynakAdim, '' as _kl_Donusum, 'takim' as _kl_HedefDugum, 'takim' as _kl_KaynakDugum, '' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'SLA' as _kl_Hedef, 'SLA' as _kl_Tablo, 'AcilisTarihi' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'OPENED_AT' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[3] Date(Floor(OPENED_AT)) as AcilisTarihi' as _kl_Donusum, 'slaj' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'olay' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takim' as _kl_Hedef, 'Takim' as _kl_Tablo, 'TakimKaynakId' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Team.qvd' as _kl_Kaynak, 'TeamId' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[6] Kaynakların id alanları birleştirildi' as _kl_Donusum, 'takim' as _kl_HedefDugum, 'jt' as _kl_KaynakDugum, 'takim' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takim' as _kl_Hedef, 'Takim' as _kl_Tablo, 'TakimKey' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Team.qvd' as _kl_Kaynak, 'TeamId' as _kl_KaynakKolon, '5' as _kl_KaynakAdim, '[8] Kaynak & ''|'' & TakimKaynakId as TakimKey' as _kl_Donusum, 'takim' as _kl_HedefDugum, 'jt' as _kl_KaynakDugum, 'takim' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takim' as _kl_Hedef, 'Takim' as _kl_Tablo, 'TakimKaynakId' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_Area/*.qvd' as _kl_Kaynak, 'AreaPath' as _kl_KaynakKolon, '4' as _kl_KaynakAdim, '[6] Kaynakların id alanları birleştirildi' as _kl_Donusum, 'takim' as _kl_HedefDugum, 'tt' as _kl_KaynakDugum, 'takim' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takim' as _kl_Hedef, 'Takim' as _kl_Tablo, 'TakimKey' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_Area/*.qvd' as _kl_Kaynak, 'AreaPath' as _kl_KaynakKolon, '6' as _kl_KaynakAdim, '[8] Kaynak & ''|'' & TakimKaynakId as TakimKey' as _kl_Donusum, 'takim' as _kl_HedefDugum, 'tt' as _kl_KaynakDugum, 'takim' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takim' as _kl_Hedef, 'Takim' as _kl_Tablo, 'TakimKaynakAdi' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Team.qvd' as _kl_Kaynak, 'TeamName' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[6] Kaynakların ad alanları birleştirildi' as _kl_Donusum, 'takim' as _kl_HedefDugum, 'jt' as _kl_KaynakDugum, 'takim' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takim' as _kl_Hedef, 'Takim' as _kl_Tablo, 'TakimKaynak' as _kl_Kolon, 'uretilen' as _kl_KaynakTur, 'Hesaplanan (ConformedDimension)' as _kl_Kaynak, '''Jira'', ''TFS''' as _kl_KaynakKolon, '8' as _kl_KaynakAdim, '' as _kl_Donusum, 'takim' as _kl_HedefDugum, 'takim' as _kl_KaynakDugum, '' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takim' as _kl_Hedef, 'Takim' as _kl_Tablo, 'TakimKaynakAdi' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_Area/*.qvd' as _kl_Kaynak, 'AreaName' as _kl_KaynakKolon, '4' as _kl_KaynakAdim, '[6] Kaynakların ad alanları birleştirildi' as _kl_Donusum, 'takim' as _kl_HedefDugum, 'tt' as _kl_KaynakDugum, 'takim' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takim' as _kl_Hedef, 'Takim' as _kl_Tablo, 'TakimKaynakId' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Team.qvd' as _kl_Kaynak, 'TeamId' as _kl_KaynakKolon, '5' as _kl_KaynakAdim, '[8] Kaynakların id alanları birleştirildi' as _kl_Donusum, 'takim' as _kl_HedefDugum, 'jt' as _kl_KaynakDugum, 'takim' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takim' as _kl_Hedef, 'Takim' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://Meta/Takim_Esleme.qvd' as _kl_Kaynak, 'TakimKodu' as _kl_KaynakKolon, '5' as _kl_KaynakAdim, '[6] ApplyMap(''TakimMap'', ...) as TakimKodu' as _kl_Donusum, 'takim' as _kl_HedefDugum, 'tmap' as _kl_KaynakDugum, 'takim' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takim' as _kl_Hedef, 'Takim' as _kl_Tablo, 'TakimKaynakId' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_Area/*.qvd' as _kl_Kaynak, 'AreaPath' as _kl_KaynakKolon, '6' as _kl_KaynakAdim, '[8] Kaynakların id alanları birleştirildi' as _kl_Donusum, 'takim' as _kl_HedefDugum, 'tt' as _kl_KaynakDugum, 'takim' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'SLA' as _kl_Hedef, 'SLA' as _kl_Tablo, 'SLA_Baslangic' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/SLA_Donem.qvd' as _kl_Kaynak, 'SLA_Baslangic' as _kl_KaynakKolon, '7' as _kl_KaynakAdim, '' as _kl_Donusum, 'slaj' as _kl_HedefDugum, 'sla' as _kl_KaynakDugum, '' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takim' as _kl_Hedef, 'Takim' as _kl_Tablo, 'TakimKaynakAdi' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Team.qvd' as _kl_Kaynak, 'TeamName' as _kl_KaynakKolon, '5' as _kl_KaynakAdim, '[8] Kaynakların ad alanları birleştirildi' as _kl_Donusum, 'takim' as _kl_HedefDugum, 'jt' as _kl_KaynakDugum, 'takim' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'SLA' as _kl_Hedef, 'SLA' as _kl_Tablo, 'SLA_Bitis' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/SLA_Donem.qvd' as _kl_Kaynak, 'SLA_Bitis' as _kl_KaynakKolon, '7' as _kl_KaynakAdim, '' as _kl_Donusum, 'slaj' as _kl_HedefDugum, 'sla' as _kl_KaynakDugum, '' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takim' as _kl_Hedef, 'Takim' as _kl_Tablo, 'TakimKaynakAdi' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_Area/*.qvd' as _kl_Kaynak, 'AreaName' as _kl_KaynakKolon, '6' as _kl_KaynakAdim, '[8] Kaynakların ad alanları birleştirildi' as _kl_Donusum, 'takim' as _kl_HedefDugum, 'tt' as _kl_KaynakDugum, 'takim' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'SLA' as _kl_Hedef, 'SLA' as _kl_Tablo, 'HedefSaat' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/SLA_Donem.qvd' as _kl_Kaynak, 'HedefSaat' as _kl_KaynakKolon, '7' as _kl_KaynakAdim, '' as _kl_Donusum, 'slaj' as _kl_HedefDugum, 'sla' as _kl_KaynakDugum, '' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takim' as _kl_Hedef, 'Takim' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://Meta/Takim_Esleme.qvd' as _kl_Kaynak, 'TakimKodu' as _kl_KaynakKolon, '7' as _kl_KaynakAdim, '[8] ApplyMap(''TakimMap'', ...) as TakimKodu' as _kl_Donusum, 'takim' as _kl_HedefDugum, 'tmap' as _kl_KaynakDugum, 'takim' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'SLA' as _kl_Hedef, 'SLA' as _kl_Tablo, 'AcilisTarihi' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'OPENED_AT' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[2] Date(Floor(OPENED_AT)) as AcilisTarihi' as _kl_Donusum, 'slaj' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'olay' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'OlayNo' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'INCIDENT_ID' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '' as _kl_Donusum, 'cmt' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, '' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'OlayNo' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'INCIDENT_ID' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '' as _kl_Donusum, 'cmt' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, '' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'Baslik' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'TITLE' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '' as _kl_Donusum, 'cmt' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, '' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'Baslik' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'TITLE' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '' as _kl_Donusum, 'cmt' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, '' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'Kaynak' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'SOURCE_SYSTEM' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '' as _kl_Donusum, 'cmt' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, '' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'Kaynak' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'SOURCE_SYSTEM' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '' as _kl_Donusum, 'cmt' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, '' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'KaynakTakimId' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'TEAM_ID' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '' as _kl_Donusum, 'cmt' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, '' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'KaynakTakimId' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'TEAM_ID' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '' as _kl_Donusum, 'cmt' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, '' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'AcilisTarihi' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'OPENED_AT' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[3] Date(Floor(OPENED_AT)) as AcilisTarihi' as _kl_Donusum, 'cmt' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'olay' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'AcilisTarihi' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'OPENED_AT' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[2] Date(Floor(OPENED_AT)) as AcilisTarihi' as _kl_Donusum, 'cmt' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'olay' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'GuncellemeTarihi' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'UPDATED_AT' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '' as _kl_Donusum, 'cmt' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, '' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'GuncellemeTarihi' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'UPDATED_AT' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '' as _kl_Donusum, 'cmt' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, '' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'CozumSuresiSaat' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'RESOLVE_HOURS' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '' as _kl_Donusum, 'cmt' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, '' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'CozumSuresiSaat' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'RESOLVE_HOURS' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '' as _kl_Donusum, 'cmt' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, '' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'TakimKey' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'SOURCE_SYSTEM' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[4] AutoNumber(Kaynak & KaynakTakimId) as TakimKey | [8] Kaynak & ''|'' & TakimKaynakId as TakimKey' as _kl_Donusum, 'cmt' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'key|takim' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'TakimKey' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'SOURCE_SYSTEM' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[8] Kaynak & ''|'' & KaynakTakimId as TakimKey' as _kl_Donusum, 'cmt' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'filt' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'TakimKey' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'TEAM_ID' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[4] AutoNumber(Kaynak & KaynakTakimId) as TakimKey | [8] Kaynak & ''|'' & TakimKaynakId as TakimKey' as _kl_Donusum, 'cmt' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'key|takim' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'TakimKey' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'TEAM_ID' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[8] Kaynak & ''|'' & KaynakTakimId as TakimKey' as _kl_Donusum, 'cmt' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'filt' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'TakimKey' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Team.qvd' as _kl_Kaynak, 'TeamId' as _kl_KaynakKolon, '5' as _kl_KaynakAdim, '[4] AutoNumber(Kaynak & KaynakTakimId) as TakimKey | [8] Kaynak & ''|'' & TakimKaynakId as TakimKey' as _kl_Donusum, 'cmt' as _kl_HedefDugum, 'jt' as _kl_KaynakDugum, 'key|takim' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Butce' as _kl_Hedef, 'Butce' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'dosya' as _kl_KaynakTur, 'lib://Dosyalar/Butce.xlsx' as _kl_Kaynak, 'TakimKodu' as _kl_KaynakKolon, '9' as _kl_KaynakAdim, '' as _kl_Donusum, 'ct' as _kl_HedefDugum, 'bg' as _kl_KaynakDugum, '' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Olay' as _kl_Hedef, 'Olay' as _kl_Tablo, 'TakimKey' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_Area/*.qvd' as _kl_Kaynak, 'AreaPath' as _kl_KaynakKolon, '6' as _kl_KaynakAdim, '[4] AutoNumber(Kaynak & KaynakTakimId) as TakimKey | [8] Kaynak & ''|'' & TakimKaynakId as TakimKey' as _kl_Donusum, 'cmt' as _kl_HedefDugum, 'tt' as _kl_KaynakDugum, 'key|takim' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Butce' as _kl_Hedef, 'Butce' as _kl_Tablo, 'ButceAy' as _kl_Kolon, 'dosya' as _kl_KaynakTur, 'lib://Dosyalar/Butce.xlsx' as _kl_Kaynak, 'Ocak' as _kl_KaynakKolon, '9' as _kl_KaynakAdim, '[12] CROSSTABLE: Ocak, Subat, Mart kolon adları → ButceAy' as _kl_Donusum, 'ct' as _kl_HedefDugum, 'bg' as _kl_KaynakDugum, 'ct' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takvim' as _kl_Hedef, 'Takvim' as _kl_Tablo, 'AcilisTarihi' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'OPENED_AT' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[3] Date(Floor(OPENED_AT)) as AcilisTarihi' as _kl_Donusum, 'cal' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'olay' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Butce' as _kl_Hedef, 'Butce' as _kl_Tablo, 'ButceAy' as _kl_Kolon, 'dosya' as _kl_KaynakTur, 'lib://Dosyalar/Butce.xlsx' as _kl_Kaynak, 'Subat' as _kl_KaynakKolon, '9' as _kl_KaynakAdim, '[12] CROSSTABLE: Ocak, Subat, Mart kolon adları → ButceAy' as _kl_Donusum, 'ct' as _kl_HedefDugum, 'bg' as _kl_KaynakDugum, 'ct' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takvim' as _kl_Hedef, 'Takvim' as _kl_Tablo, 'Yil' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'OPENED_AT' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[3] Date(Floor(OPENED_AT)) as AcilisTarihi | [13] Year(AcilisTarihi) as Yil' as _kl_Donusum, 'cal' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'olay|cal' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Butce' as _kl_Hedef, 'Butce' as _kl_Tablo, 'ButceAy' as _kl_Kolon, 'dosya' as _kl_KaynakTur, 'lib://Dosyalar/Butce.xlsx' as _kl_Kaynak, 'Mart' as _kl_KaynakKolon, '9' as _kl_KaynakAdim, '[12] CROSSTABLE: Ocak, Subat, Mart kolon adları → ButceAy' as _kl_Donusum, 'ct' as _kl_HedefDugum, 'bg' as _kl_KaynakDugum, 'ct' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takvim' as _kl_Hedef, 'Takvim' as _kl_Tablo, 'Ceyrek' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'OPENED_AT' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[3] Date(Floor(OPENED_AT)) as AcilisTarihi | [13] ''Ç'' & Ceil(Month(AcilisTarihi) / 3) as Ceyrek' as _kl_Donusum, 'cal' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'olay|cal' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Butce' as _kl_Hedef, 'Butce' as _kl_Tablo, 'ButceTutar' as _kl_Kolon, 'dosya' as _kl_KaynakTur, 'lib://Dosyalar/Butce.xlsx' as _kl_Kaynak, 'Ocak' as _kl_KaynakKolon, '9' as _kl_KaynakAdim, '[12] CROSSTABLE: Ocak, Subat, Mart değerleri → ButceTutar' as _kl_Donusum, 'ct' as _kl_HedefDugum, 'bg' as _kl_KaynakDugum, 'ct' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takvim' as _kl_Hedef, 'Takvim' as _kl_Tablo, 'Ay' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'OPENED_AT' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[3] Date(Floor(OPENED_AT)) as AcilisTarihi | [13] Month(AcilisTarihi) as Ay' as _kl_Donusum, 'cal' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'olay|cal' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Butce' as _kl_Hedef, 'Butce' as _kl_Tablo, 'ButceTutar' as _kl_Kolon, 'dosya' as _kl_KaynakTur, 'lib://Dosyalar/Butce.xlsx' as _kl_Kaynak, 'Subat' as _kl_KaynakKolon, '9' as _kl_KaynakAdim, '[12] CROSSTABLE: Ocak, Subat, Mart değerleri → ButceTutar' as _kl_Donusum, 'ct' as _kl_HedefDugum, 'bg' as _kl_KaynakDugum, 'ct' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takvim' as _kl_Hedef, 'Takvim' as _kl_Tablo, 'YilAy' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'OPENED_AT' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[3] Date(Floor(OPENED_AT)) as AcilisTarihi | [13] Date(MonthStart(AcilisTarihi), ''YYYY-MM'') as YilAy' as _kl_Donusum, 'cal' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'olay|cal' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Butce' as _kl_Hedef, 'Butce' as _kl_Tablo, 'ButceTutar' as _kl_Kolon, 'dosya' as _kl_KaynakTur, 'lib://Dosyalar/Butce.xlsx' as _kl_Kaynak, 'Mart' as _kl_KaynakKolon, '9' as _kl_KaynakAdim, '[12] CROSSTABLE: Ocak, Subat, Mart değerleri → ButceTutar' as _kl_Donusum, 'ct' as _kl_HedefDugum, 'bg' as _kl_KaynakDugum, 'ct' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takvim' as _kl_Hedef, 'Takvim' as _kl_Tablo, 'Hafta' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'OPENED_AT' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[3] Date(Floor(OPENED_AT)) as AcilisTarihi | [13] Week(AcilisTarihi) as Hafta' as _kl_Donusum, 'cal' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'olay|cal' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takvim' as _kl_Hedef, 'Takvim' as _kl_Tablo, 'AcilisTarihi' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'OPENED_AT' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[2] Date(Floor(OPENED_AT)) as AcilisTarihi' as _kl_Donusum, 'cal' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'olay' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takvim' as _kl_Hedef, 'Takvim' as _kl_Tablo, 'Gun' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'OPENED_AT' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[3] Date(Floor(OPENED_AT)) as AcilisTarihi | [13] Day(AcilisTarihi) as Gun' as _kl_Donusum, 'cal' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'olay|cal' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takvim' as _kl_Hedef, 'Takvim' as _kl_Tablo, 'Yil' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'OPENED_AT' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[2] Date(Floor(OPENED_AT)) as AcilisTarihi | [14] Year(AcilisTarihi) as Yil' as _kl_Donusum, 'cal' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'olay|cal' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takvim' as _kl_Hedef, 'Takvim' as _kl_Tablo, 'HaftaGunu' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'OPENED_AT' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[3] Date(Floor(OPENED_AT)) as AcilisTarihi | [13] WeekDay(AcilisTarihi) as HaftaGunu' as _kl_Donusum, 'cal' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'olay|cal' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takvim' as _kl_Hedef, 'Takvim' as _kl_Tablo, 'Ceyrek' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'OPENED_AT' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[2] Date(Floor(OPENED_AT)) as AcilisTarihi | [14] ''Ç'' & Ceil(Month(AcilisTarihi) / 3) as Ceyrek' as _kl_Donusum, 'cal' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'olay|cal' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takvim' as _kl_Hedef, 'Takvim' as _kl_Tablo, 'IsGunuMu' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'OPENED_AT' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[3] Date(Floor(OPENED_AT)) as AcilisTarihi | [13] If(WeekDay(AcilisTarihi) < 5, 1, 0) as IsGunuMu' as _kl_Donusum, 'cal' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'olay|cal' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takvim' as _kl_Hedef, 'Takvim' as _kl_Tablo, 'Ay' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'OPENED_AT' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[2] Date(Floor(OPENED_AT)) as AcilisTarihi | [14] Month(AcilisTarihi) as Ay' as _kl_Donusum, 'cal' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'olay|cal' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'TakimOzet' as _kl_Hedef, 'TakimOzet' as _kl_Tablo, 'TakimKey' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'SOURCE_SYSTEM' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[4] AutoNumber(Kaynak & KaynakTakimId) as TakimKey | [8] Kaynak & ''|'' & TakimKaynakId as TakimKey' as _kl_Donusum, 'agg' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'key|takim' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takvim' as _kl_Hedef, 'Takvim' as _kl_Tablo, 'YilAy' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'OPENED_AT' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[2] Date(Floor(OPENED_AT)) as AcilisTarihi | [14] Date(MonthStart(AcilisTarihi), ''YYYY-MM'') as YilAy' as _kl_Donusum, 'cal' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'olay|cal' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'TakimOzet' as _kl_Hedef, 'TakimOzet' as _kl_Tablo, 'TakimKey' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'TEAM_ID' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[4] AutoNumber(Kaynak & KaynakTakimId) as TakimKey | [8] Kaynak & ''|'' & TakimKaynakId as TakimKey' as _kl_Donusum, 'agg' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'key|takim' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takvim' as _kl_Hedef, 'Takvim' as _kl_Tablo, 'Hafta' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'OPENED_AT' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[2] Date(Floor(OPENED_AT)) as AcilisTarihi | [14] Week(AcilisTarihi) as Hafta' as _kl_Donusum, 'cal' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'olay|cal' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'TakimOzet' as _kl_Hedef, 'TakimOzet' as _kl_Tablo, 'TakimKey' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/Jira_Team.qvd' as _kl_Kaynak, 'TeamId' as _kl_KaynakKolon, '5' as _kl_KaynakAdim, '[4] AutoNumber(Kaynak & KaynakTakimId) as TakimKey | [8] Kaynak & ''|'' & TakimKaynakId as TakimKey' as _kl_Donusum, 'agg' as _kl_HedefDugum, 'jt' as _kl_KaynakDugum, 'key|takim' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takvim' as _kl_Hedef, 'Takvim' as _kl_Tablo, 'Gun' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'OPENED_AT' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[2] Date(Floor(OPENED_AT)) as AcilisTarihi | [14] Day(AcilisTarihi) as Gun' as _kl_Donusum, 'cal' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'olay|cal' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'TakimOzet' as _kl_Hedef, 'TakimOzet' as _kl_Tablo, 'TakimKey' as _kl_Kolon, 'qvd' as _kl_KaynakTur, 'lib://QVD/TFS_Area/*.qvd' as _kl_Kaynak, 'AreaPath' as _kl_KaynakKolon, '6' as _kl_KaynakAdim, '[4] AutoNumber(Kaynak & KaynakTakimId) as TakimKey | [8] Kaynak & ''|'' & TakimKaynakId as TakimKey' as _kl_Donusum, 'agg' as _kl_HedefDugum, 'tt' as _kl_KaynakDugum, 'key|takim' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takvim' as _kl_Hedef, 'Takvim' as _kl_Tablo, 'HaftaGunu' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'OPENED_AT' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[2] Date(Floor(OPENED_AT)) as AcilisTarihi | [14] WeekDay(AcilisTarihi) as HaftaGunu' as _kl_Donusum, 'cal' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'olay|cal' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'TakimOzet' as _kl_Hedef, 'TakimOzet' as _kl_Tablo, 'OlaySayisi' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'INCIDENT_ID' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[14] Count(OlayNo) as OlaySayisi' as _kl_Donusum, 'agg' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'agg' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Takvim' as _kl_Hedef, 'Takvim' as _kl_Tablo, 'IsGunuMu' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'OPENED_AT' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[2] Date(Floor(OPENED_AT)) as AcilisTarihi | [14] If(WeekDay(AcilisTarihi) < 5, 1, 0) as IsGunuMu' as _kl_Donusum, 'cal' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'olay|cal' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'TakimOzet' as _kl_Hedef, 'TakimOzet' as _kl_Tablo, 'OrtCozumSaat' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'RESOLVE_HOURS' as _kl_KaynakKolon, '3' as _kl_KaynakAdim, '[14] Avg(CozumSuresiSaat) as OrtCozumSaat' as _kl_Donusum, 'agg' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'agg' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'TakimOzet' as _kl_Hedef, 'TakimOzet' as _kl_Tablo, 'TakimKey' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'SOURCE_SYSTEM' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[8] Kaynak & ''|'' & KaynakTakimId as TakimKey' as _kl_Donusum, 'agg' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'filt' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Butce' as _kl_Hedef, 'Butce' as _kl_Tablo, 'TakimKodu' as _kl_Kolon, 'dosya' as _kl_KaynakTur, 'lib://Dosyalar/Butce.xlsx' as _kl_Kaynak, 'TakimKodu' as _kl_KaynakKolon, '15' as _kl_KaynakAdim, '' as _kl_Donusum, 'ct' as _kl_HedefDugum, 'bg' as _kl_KaynakDugum, '' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'TakimOzet' as _kl_Hedef, 'TakimOzet' as _kl_Tablo, 'TakimKey' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'TEAM_ID' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[8] Kaynak & ''|'' & KaynakTakimId as TakimKey' as _kl_Donusum, 'agg' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'filt' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Butce' as _kl_Hedef, 'Butce' as _kl_Tablo, 'ButceAy' as _kl_Kolon, 'dosya' as _kl_KaynakTur, 'lib://Dosyalar/Butce.xlsx' as _kl_Kaynak, 'Ocak' as _kl_KaynakKolon, '15' as _kl_KaynakAdim, '[16] CROSSTABLE: Ocak, Subat, Mart kolon adları → ButceAy' as _kl_Donusum, 'ct' as _kl_HedefDugum, 'bg' as _kl_KaynakDugum, 'ct' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'TakimOzet' as _kl_Hedef, 'TakimOzet' as _kl_Tablo, 'OlaySayisi' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'INCIDENT_ID' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[15] Count(OlayNo) as OlaySayisi' as _kl_Donusum, 'agg' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'agg' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Butce' as _kl_Hedef, 'Butce' as _kl_Tablo, 'ButceAy' as _kl_Kolon, 'dosya' as _kl_KaynakTur, 'lib://Dosyalar/Butce.xlsx' as _kl_Kaynak, 'Subat' as _kl_KaynakKolon, '15' as _kl_KaynakAdim, '[16] CROSSTABLE: Ocak, Subat, Mart kolon adları → ButceAy' as _kl_Donusum, 'ct' as _kl_HedefDugum, 'bg' as _kl_KaynakDugum, 'ct' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
-Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Butce' as _kl_Hedef, 'Butce' as _kl_Tablo, 'ButceAy' as _kl_Kolon, 'dosya' as _kl_KaynakTur, 'lib://Dosyalar/Butce.xlsx' as _kl_Kaynak, 'Mart' as _kl_KaynakKolon, '15' as _kl_KaynakAdim, '[16] CROSSTABLE: Ocak, Subat, Mart kolon adları → ButceAy' as _kl_Donusum, 'ct' as _kl_HedefDugum, 'bg' as _kl_KaynakDugum, 'ct' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
-Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Butce' as _kl_Hedef, 'Butce' as _kl_Tablo, 'ButceTutar' as _kl_Kolon, 'dosya' as _kl_KaynakTur, 'lib://Dosyalar/Butce.xlsx' as _kl_Kaynak, 'Ocak' as _kl_KaynakKolon, '15' as _kl_KaynakAdim, '[16] CROSSTABLE: Ocak, Subat, Mart değerleri → ButceTutar' as _kl_Donusum, 'ct' as _kl_HedefDugum, 'bg' as _kl_KaynakDugum, 'ct' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
-Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Butce' as _kl_Hedef, 'Butce' as _kl_Tablo, 'ButceTutar' as _kl_Kolon, 'dosya' as _kl_KaynakTur, 'lib://Dosyalar/Butce.xlsx' as _kl_Kaynak, 'Subat' as _kl_KaynakKolon, '15' as _kl_KaynakAdim, '[16] CROSSTABLE: Ocak, Subat, Mart değerleri → ButceTutar' as _kl_Donusum, 'ct' as _kl_HedefDugum, 'bg' as _kl_KaynakDugum, 'ct' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
-Concatenate([_KolonLineage])
-LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'Butce' as _kl_Hedef, 'Butce' as _kl_Tablo, 'ButceTutar' as _kl_Kolon, 'dosya' as _kl_KaynakTur, 'lib://Dosyalar/Butce.xlsx' as _kl_Kaynak, 'Mart' as _kl_KaynakKolon, '15' as _kl_KaynakAdim, '[16] CROSSTABLE: Ocak, Subat, Mart değerleri → ButceTutar' as _kl_Donusum, 'ct' as _kl_HedefDugum, 'bg' as _kl_KaynakDugum, 'ct' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
+LOAD '$(vLinApp)' as _kl_App, '$(vLinAkis)' as _kl_Akis, '$(vLinAkisSurum)' as _kl_AkisSurum, 'tablo' as _kl_HedefTur, 'TakimOzet' as _kl_Hedef, 'TakimOzet' as _kl_Tablo, 'OrtCozumSaat' as _kl_Kolon, 'sql' as _kl_KaynakTur, 'ITSM / ITSM.DBO.INCIDENT' as _kl_Kaynak, 'RESOLVE_HOURS' as _kl_KaynakKolon, '2' as _kl_KaynakAdim, '[15] Avg(CozumSuresiSaat) as OrtCozumSaat' as _kl_Donusum, 'agg' as _kl_HedefDugum, 'olay' as _kl_KaynakDugum, 'agg' as _kl_DonusumDugum, Now() as _kl_Zaman AutoGenerate 1;
 [_kl_Sql]:
 LOAD 'olay' as _kl_KaynakDugum, 'SELECT * FROM DBO.INCIDENT' & Chr(10) & 'WHERE UPDATED_AT > ''$' & '(vLinSonTarihMetin)''' as _kl_KaynakSql AutoGenerate 1;
 Left Join([_KolonLineage]) LOAD * RESIDENT [_kl_Sql];
