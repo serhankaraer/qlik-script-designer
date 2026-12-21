@@ -16,9 +16,13 @@
         "y": -120
       },
       "data": {
-        "name": "vYukleBaslangic",
-        "mode": "LET",
-        "value": "MakeDate(2025, 1, 1)"
+        "degiskenler": [
+          {
+            "name": "vYukleBaslangic",
+            "mode": "LET",
+            "value": "MakeDate(2025, 1, 1)"
+          }
+        ]
       },
       "note": "Analiz başlangıç tarihi"
     },
@@ -121,36 +125,24 @@
       "note": "Ortak takım boyutu"
     },
     {
-      "id": "key",
-      "kind": "autoNumberKey",
-      "position": {
-        "x": 340,
-        "y": 40
-      },
-      "data": {
-        "table": "Olay_Key",
-        "keyName": "TakimKey",
-        "parts": "Kaynak\nKaynakTakimId",
-        "separator": "|",
-        "autoNumber": false,
-        "keep": false
-      }
-    },
-    {
       "id": "filt",
-      "kind": "filterExists",
+      "kind": "transform",
       "position": {
         "x": 620,
         "y": 120
       },
       "data": {
         "table": "Olay",
-        "field": "TakimKey",
-        "refField": "TakimKey",
-        "negate": false,
-        "keep": false
+        "fields": "*",
+        "where": "",
+        "keep": false,
+        "anahtarAd": "TakimKey",
+        "anahtarParcalar": "Kaynak\nKaynakTakimId",
+        "anahtarAyrac": "|",
+        "existsRefAlan": "TakimKey",
+        "existsAlan": "Kaynak & '|' & KaynakTakimId"
       },
-      "note": "Sadece tanımlı takımların olayları"
+      "note": "Takım anahtarı + sadece tanımlı takımların olayları (Exists)"
     },
     {
       "id": "cmt",
@@ -225,7 +217,7 @@
     },
     {
       "id": "agg",
-      "kind": "aggregate",
+      "kind": "transform",
       "position": {
         "x": 1180,
         "y": 300
@@ -233,7 +225,7 @@
       "data": {
         "table": "TakimOzet",
         "groupBy": "TakimKey",
-        "fields": "Count(OlayNo) as OlaySayisi\nAvg(CozumSuresiSaat) as OrtCozumSaat",
+        "fields": "TakimKey\nCount(OlayNo) as OlaySayisi\nAvg(CozumSuresiSaat) as OrtCozumSaat",
         "where": "",
         "keep": true
       }
@@ -294,7 +286,7 @@
     {
       "id": "a1",
       "source": "olay",
-      "target": "key",
+      "target": "filt",
       "targetHandle": "in"
     },
     {
@@ -314,18 +306,6 @@
       "source": "tmap",
       "target": "takim",
       "targetHandle": "map"
-    },
-    {
-      "id": "a5",
-      "source": "key",
-      "target": "filt",
-      "targetHandle": "in"
-    },
-    {
-      "id": "a6",
-      "source": "takim",
-      "target": "filt",
-      "targetHandle": "ref"
     },
     {
       "id": "a7",
