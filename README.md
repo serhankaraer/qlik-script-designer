@@ -642,7 +642,8 @@ Serhan'ın kararı: WHERE/WHILE ve Distinct, Order By, Group By, RowWindow, Limi
 
 - Qlik'e gönderilen tasarımcı script'inde her adımın başlığının altına o adımın **ham Qlik karşılığı** yorum olarak yazılır (`//    Ham karşılığı:` ve `//    | …` satırları). Kütüphane rutinleri (`CALL LoadQvd …`) okuyan için açılmış olur; lineage, canlı izleme ve join koruması aynen çalışmaya devam eder. Join koruması ve bellek ölçümü yorumda gösterilmez. Kapatmak için Akış ayarları > "Her adımın ham Qlik script karşılığını yorum olarak yaz". Önizlemede ve ".qvs indir" ham script'inde yazılmaz.
 - Ham script açıcısı: `A and B` / `A or B` koşulları bir taraf belliyse çözülür; açılmamış `$(…)` içeren koşullar artık yanlışlıkla çözülmez; içi boş kalan IF blokları atılır.
-- QMC'de reload görevi yalnız Qlik ajanı üzerinden oluşturulur; `ajan.mod: kapali` iken Çalıştır yalnız doğrudan Engine reload yapar (görev açılmaz). Kurulum: agent/ bölümü ve kurulum rehberi.
+- **Ajansız reload görevi (`ajan.mod: "qrs"`).** Ajan kurulmadan QMC görevi: tasarımcı sunucusu QRS'e (`ajan.qrsUrl`, ör. `https://qlik-server:4242`) `qlik.auth` sertifikalarıyla (type `cert`) doğrudan gider; uygulamanın görevini bulur, yoksa `QSD reload <appId>` adıyla oluşturur (`ajan.gorevYoksaOlustur`), zaman aşımını `reload.maxDakika`'ya eşitler (`ajan.zamanAsiminiGuncelle`), başlatır, durumunu okur, durdurur. Canlı log yoktur: reload bitince script log QRS'ten indirilir ve adımlar o an işaretlenir (süreler log zamanlarından). QVD silme/çöp kutusu bu modda yoktur. Gerekli: tasarımcı sunucusundan Qlik merkezi düğümüne TCP 4242; QRS kullanıcısı `ajan.qrsKullanici`.
+- `ajan.mod: kapali` iken Çalıştır yalnız doğrudan Engine reload yapar (görev açılmaz).
 
 ## Geliştirme
 
