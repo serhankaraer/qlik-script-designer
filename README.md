@@ -717,7 +717,7 @@ TFS entegrasyonuna kadar akışlar Qlik sunucusundaki ajan üzerinden saklanır.
 - Akışta birden çok Settings varsa uyarı verilir.
 - Lineage.qvs değişmedi (sürüm 16).
 
-### v1.14 - v1.15: Kavramlar, değişiklik takibi ve sürümler (2026-12-22)
+### v1.14 - v1.16: Kavramlar, değişiklik takibi ve sürümler (2026-12-22)
 
 Modeldeki bir alan **kavram** olarak sertifikalanır; formülü ya da satır kuralları değişince bunu Tasarımcı fark eder ve onaya sunar. Alt paneldeki **Kavramlar** sekmesi. Akış bir Qlik uygulamasına bağlı olmalıdır.
 
@@ -736,7 +736,13 @@ Modeldeki bir alan **kavram** olarak sertifikalanır; formülü ya da satır kur
 - **Uygulamalar arası:** bir uygulamanın yazdığı QVD'yi okuyan diğer uygulamaların kavramları, üst akış gönderilince yeniden değerlendirilir. **Alttaki kavramın durumu, dayandığı üst kavramdan iyi olamaz:** üstteki onay bekliyorsa alttaki de bekler, reddedildiyse alttaki de reddedildi görünür (üstteki neden ve onay açıklaması yanında yazılır). Üstteki onaylanmadan alttaki onaylanamaz; üstteki onaylanınca alttaki `onay gerekli` kalır ve ayrıca onaylanır. Üstteki değişiklik Qlik'e gönderilmeden alttaki değişmez. Bağ, üst uygulamada modelde kalan ve QVD'ye aynı tablodan yazılan alanlar için kurulur; üstte kavram yoksa değişiklik alttaki izden yine yakalanır. Sertifikasyonu kapalı bir kullanıcının gönderimi de durumlara işlenir. Zincir yalnız Tasarımcı'dan v1.14 ve sonrasında gönderilmiş akışları bilir.
 - **Toplu karar:** Kavramlar > **Değişiklikler**, aynı nedenden değişen kavramları gruplar (aynı kaynak dosya, aynı WHERE, formülde aynı parça). Gruba tek açıklamayla karar verilir, istenen kavram gruptan ayrılabilir. Sürüm ve geçmiş yine her kavramda ayrı tutulur. Alanı modelden kalkan ya da join'i satır çoğaltan kavram gruba girmez.
 - **Etkilenen uygulamalar:** akış tasarlanırken, gönderilmeden önce, onun QVD'lerini okuyan diğer uygulamalarda hangi kavramların değişeceği ve artık yazılmayan kolon yüzünden hangi reload'un hata vereceği gösterilir. Sekme başlığındaki ⚠ uygulama sayısıdır. Son gönderilen akışla karşılaştırılır; yalnız Tasarımcı'dan v1.14 ve sonrasında gönderilmiş uygulamalar bilinir.
-- **Gönderim:** sertifika durumu dev'e gönderimi ve reload'u hiçbir zaman durdurmaz, ret de dahil. Durumu değişen kavramlar gönderimden sonra listelenir. Sertifika prod'a geçişte aranacaktır (bu adım henüz yok).
+- **Gönderim:** sertifika durumu dev'e gönderimi ve reload'u hiçbir zaman durdurmaz, ret de dahil. Durumu değişen kavramlar gönderimden sonra listelenir.
+- **Ortamlar (UAT, PROD; v1.16):** `config/local.json` içindeki `ortamlar` listesine her kurulumun adı, `engineUrl` ve `auth` bilgisi yazılır (verilmeyen alanlar `qlik` ayarından gelir). Tasarımcı oradan yalnız uygulama listesini ve script'i okur; yazma, reload ya da taşıma yapmaz. Gerekli: sunucudan o Engine'lere erişim (4747) ve uygulamaları görebilen bir servis kullanıcısı.
+  - Uygulamalar ada ya da stream'e göre değil, script'in imza satırına yazılan **dev uygulama kimliği** ve **akış sürümü** ile eşlenir. v1.16'dan önce gönderilmiş uygulamalarda kimlik yoktur; dev'den bir kez yeniden gönderilip taşınınca eşlenir.
+  - Karar tek yerde, dev kaydındadır. Kavramlar sekmesindeki **UAT · PROD** ekranı, orada duran sürümlerin formülüne bakarak her ortamın durumunu hesaplar: dev'deki değişiklik diğer ortamı etkilemez, dev'de onaylanan formül diğer ortamda da sertifikalı olur, reddedilmiş sürüm taşındıysa orada ve ona dayanan uygulamalarda reddedildi görünür.
+  - **Taşımadan önce bak:** seçilen uygulamaların dev'e gönderilmiş son sürümleri taşınırsa hangi kavramın hangi duruma geçeceğini ve hangi reload'un hata vereceğini gösterir.
+  - Script elle değiştirildiyse, akışı kayıtlı değilse ya da dayandığı uygulama orada tanınmıyorsa durum `bilinmiyor` olur. Aynı uygulamanın birden çok kopyası varsa asıl olan `/admin` > **Ortamlar** sekmesinde seçilir.
+  - Ortamlar ekran açıldığında 30 dakikadan eskiyse arka planda yeniden okunur; değişmeyen uygulamanın script'i yeniden açılmaz. Son okuma `data/ortamlar.json`, gönderilen her sürümün akışı `data/kavramlar/akislar/` altındadır.
 - **Saklama:** sunucuda `data/kavramlar/<uygulama kimliği>.json` (yedek klasörünün yanında). Bu klasörü yedekleyin.
 - **Sınırlar:** CustomScript ve CallSub'ın içi ayrıştırılmaz, metni değişirse değişti sayılır; izlenemeyen parçalar ekranda yazılır. QMC'den başlatılan reload'da join ölçülmez. Gerçek Qlik'te denenmedi.
 - Lineage.qvs değişmedi (sürüm 16).
