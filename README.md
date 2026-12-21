@@ -658,6 +658,10 @@ Serhan'ın kararı: WHERE/WHILE ve Distinct, Order By, Group By, RowWindow, Limi
 
 - "Üretilen script" araç çubuğunda açılır kutu: **Lineage üzerinden** (varsayılan, Qlik'e gönderilen tasarımcı script'i) ya da **Ham script**. Görünüm, Kopyala ve ".qvs indir" bu tek seçime göre çalışır (ham seçiliyken dosya `<ad>_ham.qvs`). Seçim tarayıcıda hatırlanır. Eski ".qvs indir ▾" menüsü kaldırıldı. Ham görünümde satıra tıklayınca düğüm seçilmez.
 
+### v1.8.4: Biçimlendirici veri kutularına dokunmaz (2026-12-22)
+
+- LoadInline verisi ile CommentTable, AiInfo ve Group açıklamaları kutudan çıkınca artık biçimlenmez ve denetlenmez (`core/editorMod.ts`). Önceden INLINE verisi bozuluyordu: `15.03.2018` -> `15.03 .2018`, `20GB` -> `20 GB`. Daha önce bozulmuş veri kendiliğinden düzelmez, kutuda elle düzeltilmelidir.
+
 ## Geliştirme
 
 ```bash
