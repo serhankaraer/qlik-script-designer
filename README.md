@@ -411,6 +411,7 @@ Yalnızca `x-qsd-anahtar` başlığı doğru olan (ve `izinliIstemciler` doluysa
   aralıkla, yalnızca yeni eklenen kısmı okuyarak izler. Reload bitince ya da `maxDakika` dolunca kapanır.
 - *Reload görevi*: QRS ile uygulamanın reload görevini başlatır (yoksa `gorevYoksaOlustur`), durumunu okur,
   durdurur. Görev zaman aşımı yönetici kuralındaki `reload.maxDakika`'ya ayarlanır (`qrs.zamanAsiminiGuncelle`).
+- *Akış deposu* (0.3.0): tasarımcı akışlarını `akis.klasor` içinde saklar; bkz. v1.10.
 - Testler: `node --test agent/test/`.
 
 Tasarımcı sunucusunda `ajan.mod: http`, `ajan.url`, `ajan.anahtar` (ya da `QSD_AJAN_ANAHTAR`). `ajan.mod: kapali` ise
@@ -670,6 +671,19 @@ Serhan'ın kararı: WHERE/WHILE ve Distinct, Order By, Group By, RowWindow, Limi
 
 - LoadInline verisi ile CommentTable, AiInfo ve Group açıklamaları kutudan çıkınca artık biçimlenmez ve denetlenmez (`core/editorMod.ts`). Önceden INLINE verisi bozuluyordu: `15.03.2018` -> `15.03 .2018`, `20GB` -> `20 GB`. Daha önce bozulmuş veri kendiliğinden düzelmez, kutuda elle düzeltilmelidir.
 
+### v1.10: Akışlar Qlik sunucusunda (2026-12-22)
+
+TFS entegrasyonuna kadar akışlar Qlik sunucusundaki ajan üzerinden saklanır. Tarayıcıdaki otomatik kayıt çalışma taslağı olarak durur; sunucuya yalnız **Kaydet** ile yazılır.
+
+- **Ekran.** Üst çubukta **Akışlar** (listele, ara, aç, sil, silineni geri al, yeni akış olarak kaydet) ve **Kaydet** (Ctrl+S). Kaydedilmemiş değişiklik varken başka akış açılırsa onay istenir. Yeni akış olarak kaydedilen kopya Qlik uygulamasına bağlı olmaz; iki akış aynı uygulamaya yazmaz.
+- **Birbirini ezme koruması.** Her kayıt sürüm numarasını artırır. Siz açtıktan sonra başkası kaydettiyse kayıt durur; sunucudakini açar ya da üzerine yazarsınız.
+- **Yetki.** Kural yoksa akışı yalnız oluşturan ve yöneticiler görür, değiştirir, siler. Başkalarına `/admin` > Kurallar'dan `SavedFlow_<akış id>` (ya da `SavedFlow_*`) kaynağıyla `read`, `modify`, `delete` verilir. Id, Akışlar listesinde akış adının ipucunda görünür. Açılan akış gönderilirken kullanıcının bileşen, yol ve uygulama yetkileri yine denetlenir.
+- **Ajan 0.3.0.** `ajan.config.json`: `akis.klasor` (varsayılan `./data/akislar`, config dosyasına göre), `akis.surumSayisi` (50), `akis.copGun` (30; 0 = hiç silinmez). Dosyalar: `<id>.akis.json`, eski sürümler `.surumler/<id>/<sürüm>.akis.json`, silinenler `.silinen/`. Her işlem `ajan-audit.jsonl`'e yazılır. Klasörü yedek planınıza ekleyin. Uçlar: `GET /akis`, `GET /akis/oku?id=`, `POST /akis/kaydet`, `POST /akis/sil`, `GET /akis/cop`, `POST /akis/geri-al`.
+- **Gerekli ayar:** tasarımcı sunucusunda `ajan.mod: "http"`. `qrs` ve `kapali` modlarında Akışlar ve Kaydet kapalıdır, nedeni düğmenin ipucunda yazar; taslak ve JSON indirme çalışmayı sürdürür. `http` moduna geçince reload görevi de ajan üzerinden başlar.
+- Tasarımcı API'si: `/api/akislar` (GET, POST), `/api/akislar/:id` (GET, PUT, DELETE), `/api/akislar/cop`, `/api/akislar/:id/geri-al`. Depo `server/src/akis/akis-deposu.ts` içindeki `AkisDeposu` arayüzünün arkasındadır; TFS aynı arayüzle eklenir.
+- Eski sürümü ekrandan geri yükleme yoktur; dosya `.surumler` klasöründedir.
+- Lineage.qvs değişmedi (sürüm 16).
+
 ## Geliştirme
 
 ```bash
@@ -700,7 +714,7 @@ sunucu tarafında doğrulama için aynen kullanılabilir.
 - `GetFolderItemsForConnection` / `GetFileTableFields` gerçek Engine'de denenmedi.
 - Ajan, QRS çağrıları, script log biçimi ve metadata servisi gerçek Qlik'te denenmedi.
 - Join korumasının ve preceding load katmanlarının gerçek Qlik'te denenmesi gerekiyor.
-- Akışlar sunucuda değil tarayıcıda/JSON dosyasında tutulur. Git/sunucu kaydı sonraki aşamada.
+- Akışların sunucu kaydı Qlik ajanının klasöründedir (v1.10); TFS entegrasyonu sonraki aşamada.
 - Kimlik doğrulama sunucunun önündeki proxy'ye bırakıldı (başlık). Doğrudan erişime kapatın; aksi halde başlık taklit edilebilir.
 - v0.3 bileşenlerinden gerçek Qlik'te doğrulanması gerekenler: BUFFER'ın preceding load ile yeri, `FROM_FIELD`
   söz dizimi, `LET $(_qsd_ad) = …` ile değişken oluşturma, DQ'daki bilerek hata, Hierarchy parametre sırası.
