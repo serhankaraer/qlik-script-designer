@@ -756,15 +756,14 @@ SUB LineageKapat
   END IF
   DROP TABLE [_Lineage];
 END SUB
-///$tab Tasarımcı (adımlar)
-
+///$tab Hazırlık
 // ── [1] AiInfo
 LET vAI_Aktif = 'Evet';
 LET vAI_Konu = 'Teknoloji talepleri';
 LET vAI_Aciklama = 'Jira ve TFS taleplerinin takım bazında sayısı ve açılış tarihleri.';
 LET vAI_AnaApp = 'Talep sayısı';
 LET vAI_Sahip = 'BI ekibi';
-
+///$tab Talep
 // ── [2] LoadQvd: Talep_Jira
 //    Jira kayıtları
 TRACE ##QSD jira BASLA;
@@ -860,7 +859,7 @@ LET vLinSablon = 'lib://QVD/Talep.qvd';
 CALL StoreQvd('Talep', 'lib://QVD/Talep.qvd');
 SET vLinSablon = ;
 TRACE ##QSD store BITTI;
-
+///$tab Kapanış
 // ── Kapanış: Lineage ve model fotoğrafı QVD olarak yazılır
 CALL LineageKapat;
 
@@ -942,12 +941,13 @@ DROP TABLE [_KolonLineage];
 // =====================================================================
 // // Teknoloji talepleri (2026-12-14)
 //
+///$tab Ham · Hazırlık
 // LET vAI_Aktif = 'Evet';
 // LET vAI_Konu = 'Teknoloji talepleri';
 // LET vAI_Aciklama = 'Jira ve TFS taleplerinin takım bazında sayısı ve açılış tarihleri.';
 // LET vAI_AnaApp = 'Talep sayısı';
 // LET vAI_Sahip = 'BI ekibi';
-//
+///$tab Ham · Talep
 // // Jira kayıtları
 // [Talep_Jira]:
 // NoConcatenate LOAD
