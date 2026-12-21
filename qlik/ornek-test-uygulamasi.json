@@ -1,0 +1,1095 @@
+{
+  "version": 1,
+  "name": "Test uygulaması (olay, talep, izin, çalışma)",
+  "settings": {
+    "appName": "QlikAiTest",
+    "libraryMode": "embed",
+    "includePath": "lib://Meta/Lineage.qvs",
+    "linDir": "lib://Meta",
+    "lineageGecmis": false,
+    "akisYonu": "TB",
+    "tabloRolleri": {
+      "Olaylar": "measure",
+      "Talepler": "measure",
+      "Izinler": "measure",
+      "Calisma": "measure",
+      "Hedefler": "measure",
+      "Link": "link",
+      "Takim": "dimension",
+      "Calisan": "dimension",
+      "Statu": "dimension",
+      "Oncelik": "dimension",
+      "Tarife": "dimension",
+      "Takvim": "dimension"
+    }
+  },
+  "nodes": [
+    {
+      "id": "ayarlar",
+      "kind": "settings",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "text": "SET ThousandSep='.';\nSET DecimalSep=',';\nSET MoneyThousandSep='.';\nSET MoneyDecimalSep=',';\nSET MoneyFormat='#.##0,00 ₺;-#.##0,00 ₺';\nSET TimeFormat='hh:mm:ss';\nSET DateFormat='DD.MM.YYYY';\nSET TimestampFormat='DD.MM.YYYY hh:mm:ss[.fff]';\nSET FirstWeekDay=0;\nSET BrokenWeeks=0;\nSET ReferenceDay=4;\nSET FirstMonthOfYear=1;\nSET CollationLocale='tr-TR';\nSET MonthNames='Oca;Şub;Mar;Nis;May;Haz;Tem;Ağu;Eyl;Eki;Kas;Ara';\nSET LongMonthNames='Ocak;Şubat;Mart;Nisan;Mayıs;Haziran;Temmuz;Ağustos;Eylül;Ekim;Kasım;Aralık';\nSET DayNames='Pzt;Sal;Çar;Per;Cum;Cmt;Paz';\nSET LongDayNames='Pazartesi;Salı;Çarşamba;Perşembe;Cuma;Cumartesi;Pazar';\nSET HidePrefix='%';"
+      }
+    },
+    {
+      "id": "degiskenler",
+      "kind": "setVariable",
+      "position": {
+        "x": 250,
+        "y": 0
+      },
+      "data": {
+        "degiskenler": [
+          {
+            "name": "vP",
+            "mode": "SET",
+            "value": "65521"
+          },
+          {
+            "name": "vA",
+            "mode": "SET",
+            "value": "48271"
+          },
+          {
+            "name": "vBaslangic",
+            "mode": "LET",
+            "value": "Num(MakeDate(2024, 1, 1))"
+          },
+          {
+            "name": "vGunSayisi",
+            "mode": "SET",
+            "value": "1065"
+          }
+        ]
+      },
+      "note": "Test verisi üretim sabitleri; tarih aralığı 01.01.2024 - 30.11.2026"
+    },
+    {
+      "id": "ai",
+      "kind": "aiBilgileri",
+      "position": {
+        "x": 500,
+        "y": 0
+      },
+      "data": {
+        "aktif": "Evet",
+        "konu": "Olay, Talep, İzin, Çalışma",
+        "aciklama": "Test uygulaması: olay ve talep kayıtları, çalışan izinleri ve çalışma saatleri, takım hedefleri.",
+        "anaApp": "Olay Sayısı",
+        "sahip": "AI ekibi"
+      }
+    },
+    {
+      "id": "Takim",
+      "kind": "loadInline",
+      "position": {
+        "x": 0,
+        "y": 150
+      },
+      "data": {
+        "table": "Takim",
+        "data": "%TakimNo, Takim, Bolge\n1, Nolimit, Marmara\n2, Kurumsal Satış, Marmara\n3, Bireysel Destek, İç Anadolu\n4, Ağ Operasyon, Doğu Anadolu\n5, Faturalama, Ege\n6, Çağrı Merkezi, Akdeniz\n7, İş Zekâsı, Ege",
+        "fields": "*",
+        "where": "",
+        "keep": true
+      }
+    },
+    {
+      "id": "Takim_commentField",
+      "kind": "commentField",
+      "position": {
+        "x": 250,
+        "y": 150
+      },
+      "data": {
+        "comments": "Takim => label=Takım; syn=ekip,grup,birim,departman; role=dimension\nBolge => label=Bölge; syn=region,lokasyon; role=dimension",
+        "keep": true
+      }
+    },
+    {
+      "id": "Calisan",
+      "kind": "loadInline",
+      "position": {
+        "x": 500,
+        "y": 150
+      },
+      "data": {
+        "table": "Calisan",
+        "data": "CalisanNo, Calisan, Unvan, %TakimNo, IseGiris\n1001, Ayşe Yılmaz, Takım Lideri, 1, 15.03.2018\n1002, Mehmet Kaya, Kıdemli Uzman, 1, 01.06.2019\n1003, Zeynep Demir, Uzman, 1, 10.09.2020\n1004, Ömer Çelik, Uzman, 1, 03.02.2021\n1005, Elif Şahin, Analist, 1, 20.11.2022\n1006, Mustafa Yıldız, Takım Lideri, 2, 05.01.2017\n1007, Şule Doğan, Kıdemli Uzman, 2, 14.04.2019\n1008, Emre Aydın, Uzman, 2, 22.08.2021\n1009, Gülşen Öztürk, Analist, 2, 09.10.2023\n1010, Burak Arslan, Takım Lideri, 3, 12.12.2016\n1011, İsmail Güneş, Kıdemli Uzman, 3, 18.05.2018\n1012, Fatma Koç, Uzman, 3, 27.07.2020\n1013, Çağrı Kurt, Uzman, 3, 01.03.2022\n1014, Selin Özdemir, Takım Lideri, 4, 11.11.2015\n1015, Hakan Aslan, Mühendis, 4, 06.06.2018\n1016, Merve Çetin, Mühendis, 4, 15.01.2020\n1017, Oğuz Kılıç, Mühendis, 4, 30.09.2022\n1018, Derya Yıldırım, Takım Lideri, 5, 08.02.2017\n1019, Serkan Polat, Kıdemli Uzman, 5, 19.04.2019\n1020, Ebru Erdoğan, Uzman, 5, 23.10.2020\n1021, Tolga Aksoy, Analist, 5, 02.05.2023\n1022, Büşra Korkmaz, Takım Lideri, 6, 17.07.2016\n1023, Uğur Şimşek, Uzman, 6, 25.03.2019\n1024, Esra Tekin, Uzman, 6, 12.08.2020\n1025, Cem Bulut, Uzman, 6, 04.04.2021\n1026, Nur Acar, Analist, 6, 29.11.2022\n1027, İlker Uçar, Takım Lideri, 7, 13.09.2017\n1028, Gökçe Ateş, Kıdemli Uzman, 7, 07.02.2020\n1029, Barış Kara, Mühendis, 7, 21.06.2021\n1030, Özge Tunç, Analist, 7, 16.01.2023",
+        "fields": "CalisanNo\nCalisan\n'BE-' & CalisanNo as Sicil\nUnvan\n%TakimNo\nDate(Date#(PurgeChar(IseGiris, ' '), 'DD.MM.YYYY')) as [İşe Giriş Tarihi]",
+        "where": "",
+        "keep": true
+      }
+    },
+    {
+      "id": "Calisan_commentField",
+      "kind": "commentField",
+      "position": {
+        "x": 750,
+        "y": 150
+      },
+      "data": {
+        "comments": "CalisanNo => label=Çalışan No; syn=çalışan numarası,personel no; role=key; agg=countDistinct; desc=Çalışan anahtarı; çalışan sayısı için countDistinct kullanın\nCalisan => label=Çalışan; syn=personel,kişi,eleman,çalışan adı; role=dimension\nSicil => label=Sicil No; syn=sicil,sicil numarası; role=dimension; desc=BE-XXXX biçiminde personel sicili\nİşe Giriş Tarihi => label=İşe Giriş Tarihi; syn=işe başlama,giriş tarihi; role=date; priority=2; fmt=DD MMMM YYYY",
+        "keep": true
+      }
+    },
+    {
+      "id": "Statu",
+      "kind": "loadInline",
+      "position": {
+        "x": 1000,
+        "y": 150
+      },
+      "data": {
+        "table": "Statu",
+        "data": "%StatuKod, Statu, StatuGrubu\n1, Açık, Açık\n2, İşlemde, Açık\n3, Beklemede, Açık\n4, Tamamlandı, Kapalı\n5, İptal Edildi, Kapalı",
+        "fields": "*",
+        "where": "",
+        "keep": true
+      }
+    },
+    {
+      "id": "Statu_commentField",
+      "kind": "commentField",
+      "position": {
+        "x": 1250,
+        "y": 150
+      },
+      "data": {
+        "comments": "Statu => label=Statü; syn=durum,status,kayıt durumu; role=dimension\nStatuGrubu => label=Statü Grubu; syn=açık/kapalı,durum grubu; role=dimension; desc=Açık (Açık+İşlemde+Beklemede) / Kapalı (Tamamlandı+İptal Edildi)",
+        "keep": true
+      }
+    },
+    {
+      "id": "Oncelik",
+      "kind": "loadInline",
+      "position": {
+        "x": 0,
+        "y": 290
+      },
+      "data": {
+        "table": "Oncelik",
+        "data": "%OncelikKod, Oncelik\n1, Kritik\n2, Yüksek\n3, Orta\n4, Düşük",
+        "fields": "*",
+        "where": "",
+        "keep": true
+      }
+    },
+    {
+      "id": "Oncelik_commentField",
+      "kind": "commentField",
+      "position": {
+        "x": 250,
+        "y": 290
+      },
+      "data": {
+        "comments": "Oncelik => label=Olay Önceliği; syn=öncelik,olay önceliği,priority,aciliyet,önem; role=dimension; desc=Olay (incident) kayıtlarının önceliği; talepler için Talep Önceliği alanını kullanın",
+        "keep": true
+      }
+    },
+    {
+      "id": "Tarife",
+      "kind": "loadInline",
+      "position": {
+        "x": 500,
+        "y": 290
+      },
+      "data": {
+        "table": "Tarife",
+        "data": "%TarifeKod, Tarife, TarifeTipi\n1, Nolimit 20GB Faturalı Tarife, Faturalı\n2, Nolimit Gençlik Paketi, Faturasız\n3, Süper Avantaj 10GB, Faturalı\n4, Kurumsal Fiber 100 Mbps, Kurumsal\n5, Ev İnterneti Fiber 50, Faturalı\n6, Ekonomik Paket 5GB, Faturasız\n7, Kurumsal Mobil Plus, Kurumsal\n8, Öğrenci İnternet Paketi, Faturasız",
+        "fields": "*",
+        "where": "",
+        "keep": true
+      }
+    },
+    {
+      "id": "Tarife_commentField",
+      "kind": "commentField",
+      "position": {
+        "x": 750,
+        "y": 290
+      },
+      "data": {
+        "comments": "Tarife => label=Tarife; syn=paket,ürün,tarife adı; role=dimension\nTarifeTipi => Tarifenin ödeme modeli: faturalı, faturasız ya da kurumsal",
+        "keep": true
+      }
+    },
+    {
+      "id": "Olay_Tmp",
+      "kind": "autoGenerate",
+      "position": {
+        "x": 0,
+        "y": 450
+      },
+      "data": {
+        "table": "Olay_Tmp",
+        "count": "2400",
+        "fields": "RecNo() as R\nMod(Mod(RecNo() * 7919 + 11, $(vP)) * $(vA), $(vP)) as H1\nMod(Mod(RecNo() * 15485 + 11, $(vP)) * $(vA), $(vP)) as H2\nMod(Mod(RecNo() * 30011 + 11, $(vP)) * $(vA), $(vP)) as H3\nMod(Mod(RecNo() * 44497 + 11, $(vP)) * $(vA), $(vP)) as H4",
+        "whileCond": "",
+        "keep": false
+      },
+      "note": "Olay kayıtları"
+    },
+    {
+      "id": "Olay_Tmp_pl1",
+      "kind": "precedingLoad",
+      "position": {
+        "x": 250,
+        "y": 450
+      },
+      "data": {
+        "fields": "R\nH2\nH3\nH4\nDate($(vBaslangic) + Mod(H1, $(vGunSayisi))) as Tarih",
+        "where": "",
+        "groupBy": "",
+        "keep": false
+      }
+    },
+    {
+      "id": "Olay_Tmp_pl2",
+      "kind": "precedingLoad",
+      "position": {
+        "x": 500,
+        "y": 450
+      },
+      "data": {
+        "fields": "'INC' & Num(100000 + R, '000000') as OlayNo\nTarih\n1001 + Mod(H2, 30) as CalisanNo\nPick(Mod(H3, 10) + 1, 4, 4, 4, 4, 4, 4, 1, 2, 3, 5) as %StatuKod\nMod(Floor(H3 / 10), 4) + 1 as %OncelikKod\nMod(Floor(H2 / 30), 8) + 1 as %TarifeKod\n(Mod(Floor(H4 / 10), 96) + 1) / 2 as [Çözüm Süresi (saat)]",
+        "where": "Year(Tarih) = 2026\nOR (Year(Tarih) = 2025 AND Mod(H4, 10) < 8)\nOR (Year(Tarih) = 2024 AND Mod(H4, 10) < 6)",
+        "groupBy": "",
+        "keep": false
+      }
+    },
+    {
+      "id": "Olaylar",
+      "kind": "transform",
+      "position": {
+        "x": 750,
+        "y": 450
+      },
+      "data": {
+        "table": "Olaylar",
+        "fields": "Num(CalisanNo, '0') & '|' & Num(Tarih, '0') & '|' & %StatuKod as %LinkKey\nOlayNo\n%OncelikKod\n%TarifeKod\n[Çözüm Süresi (saat)]",
+        "where": "",
+        "keep": true
+      }
+    },
+    {
+      "id": "Olaylar_commentField",
+      "kind": "commentField",
+      "position": {
+        "x": 1000,
+        "y": 450
+      },
+      "data": {
+        "comments": "OlayNo => label=Olay Sayısı; syn=olay,olay kaydı,olay kayıtları,incident,vaka,arıza kaydı; role=measure; agg=countDistinct; desc=Açılan olay (incident) kayıtlarının tekil sayısı",
+        "keep": true
+      }
+    },
+    {
+      "id": "Olaylar_commentTable",
+      "kind": "commentTable",
+      "position": {
+        "x": 1250,
+        "y": 450
+      },
+      "data": {
+        "comment": "Olay (incident) kayıtları - fact",
+        "keep": true
+      }
+    },
+    {
+      "id": "Olaylar_dataQualityCheck",
+      "kind": "dataQualityCheck",
+      "position": {
+        "x": 1500,
+        "y": 450
+      },
+      "data": {
+        "checks": "satir = 1899",
+        "action": "uyar",
+        "keep": true
+      }
+    },
+    {
+      "id": "Link_Tmp",
+      "kind": "transform",
+      "position": {
+        "x": 750,
+        "y": 600
+      },
+      "data": {
+        "table": "Link_Tmp",
+        "fields": "Num(CalisanNo, '0') & '|' & Num(Tarih, '0') & '|' & %StatuKod as %LinkKey\nCalisanNo\nTarih\n%StatuKod",
+        "where": "",
+        "keep": false
+      }
+    },
+    {
+      "id": "Talep_Tmp",
+      "kind": "autoGenerate",
+      "position": {
+        "x": 0,
+        "y": 760
+      },
+      "data": {
+        "table": "Talep_Tmp",
+        "count": "1800",
+        "fields": "RecNo() as R\nMod(Mod(RecNo() * 7919 + 23, $(vP)) * $(vA), $(vP)) as H1\nMod(Mod(RecNo() * 15485 + 23, $(vP)) * $(vA), $(vP)) as H2\nMod(Mod(RecNo() * 30011 + 23, $(vP)) * $(vA), $(vP)) as H3\nMod(Mod(RecNo() * 44497 + 23, $(vP)) * $(vA), $(vP)) as H4",
+        "whileCond": "",
+        "keep": false
+      },
+      "note": "Müşteri talepleri"
+    },
+    {
+      "id": "Talep_Tmp_pl1",
+      "kind": "precedingLoad",
+      "position": {
+        "x": 250,
+        "y": 760
+      },
+      "data": {
+        "fields": "R\nH2\nH3\nH4\nDate($(vBaslangic) + Mod(H1, $(vGunSayisi))) as Tarih",
+        "where": "",
+        "groupBy": "",
+        "keep": false
+      }
+    },
+    {
+      "id": "Talep_Tmp_pl2",
+      "kind": "precedingLoad",
+      "position": {
+        "x": 500,
+        "y": 760
+      },
+      "data": {
+        "fields": "'TLP' & Num(200000 + R, '000000') as TalepNo\nTarih\n1001 + Mod(H2, 30) as CalisanNo\nPick(Mod(H3, 10) + 1, 4, 4, 4, 4, 4, 4, 1, 2, 3, 5) as %StatuKod\nPick(Mod(Floor(H3 / 10), 4) + 1, 'Web', 'Çağrı Merkezi', 'Mobil Uygulama', 'Bayi') as [Talep Kanalı]\nPick(Mod(Floor(H2 / 30), 4) + 1, 'Yeni Hat', 'Tarife Değişikliği', 'Fatura İtirazı', 'Teknik Destek') as TalepTipi\nPick(Mod(Floor(H4 / 10), 4) + 1, 'Kritik', 'Yüksek', 'Orta', 'Düşük') as TalepOnceligi",
+        "where": "Year(Tarih) = 2026\nOR (Year(Tarih) = 2025 AND Mod(H4, 10) < 8)\nOR (Year(Tarih) = 2024 AND Mod(H4, 10) < 6)",
+        "groupBy": "",
+        "keep": false
+      }
+    },
+    {
+      "id": "Talepler",
+      "kind": "transform",
+      "position": {
+        "x": 750,
+        "y": 760
+      },
+      "data": {
+        "table": "Talepler",
+        "fields": "Num(CalisanNo, '0') & '|' & Num(Tarih, '0') & '|' & %StatuKod as %LinkKey\nTalepNo\n[Talep Kanalı]\nTalepTipi\nTalepOnceligi",
+        "where": "",
+        "keep": true
+      }
+    },
+    {
+      "id": "Talepler_commentField",
+      "kind": "commentField",
+      "position": {
+        "x": 1000,
+        "y": 760
+      },
+      "data": {
+        "comments": "TalepNo => label=Talep Sayısı; syn=talep,talepler,istek,request,başvuru; role=measure; agg=countDistinct; desc=Müşteri taleplerinin tekil sayısı\nTalep Kanalı => label=Talep Kanalı; syn=kanal,channel,başvuru kanalı; role=dimension\nTalepTipi => label=Talep Tipi; syn=talep türü,talep çeşidi; role=dimension\nTalepOnceligi => label=Talep Önceliği; syn=talep önceliği,talep aciliyeti,öncelik; role=dimension; desc=Müşteri taleplerinin önceliği; olaylar için Olay Önceliği alanını kullanın",
+        "keep": true
+      }
+    },
+    {
+      "id": "Talepler_commentTable",
+      "kind": "commentTable",
+      "position": {
+        "x": 1250,
+        "y": 760
+      },
+      "data": {
+        "comment": "Müşteri talepleri - fact",
+        "keep": true
+      }
+    },
+    {
+      "id": "Talepler_dataQualityCheck",
+      "kind": "dataQualityCheck",
+      "position": {
+        "x": 1500,
+        "y": 760
+      },
+      "data": {
+        "checks": "satir = 1420",
+        "action": "uyar",
+        "keep": true
+      }
+    },
+    {
+      "id": "Link_Talep",
+      "kind": "transform",
+      "position": {
+        "x": 750,
+        "y": 910
+      },
+      "data": {
+        "table": "Link_Talep",
+        "fields": "Num(CalisanNo, '0') & '|' & Num(Tarih, '0') & '|' & %StatuKod as %LinkKey\nCalisanNo\nTarih\n%StatuKod",
+        "where": "",
+        "keep": false
+      }
+    },
+    {
+      "id": "Izin_Tmp",
+      "kind": "autoGenerate",
+      "position": {
+        "x": 0,
+        "y": 1070
+      },
+      "data": {
+        "table": "Izin_Tmp",
+        "count": "600",
+        "fields": "RecNo() as R\nMod(Mod(RecNo() * 7919 + 37, $(vP)) * $(vA), $(vP)) as H1\nMod(Mod(RecNo() * 15485 + 37, $(vP)) * $(vA), $(vP)) as H2\nMod(Mod(RecNo() * 30011 + 37, $(vP)) * $(vA), $(vP)) as H3",
+        "whileCond": "",
+        "keep": false
+      },
+      "note": "Çalışan izinleri (statü yok)"
+    },
+    {
+      "id": "Izin_Tmp_pl1",
+      "kind": "precedingLoad",
+      "position": {
+        "x": 250,
+        "y": 1070
+      },
+      "data": {
+        "fields": "'IZN' & Num(300000 + R, '000000') as IzinNo\nDate($(vBaslangic) + Mod(H1, $(vGunSayisi))) as Tarih\n1001 + Mod(H2, 30) as CalisanNo\nPick(Mod(H3, 4) + 1, 'Yıllık İzin', 'Mazeret İzni', 'Hastalık İzni', 'Ücretsiz İzin') as IzinTuru\nPick(Mod(Floor(H3 / 4), 6) + 1, 0.5, 1, 1, 2, 3, 5) as IzinGun",
+        "where": "",
+        "groupBy": "",
+        "keep": false
+      }
+    },
+    {
+      "id": "Izinler",
+      "kind": "transform",
+      "position": {
+        "x": 750,
+        "y": 1070
+      },
+      "data": {
+        "table": "Izinler",
+        "fields": "Num(CalisanNo, '0') & '|' & Num(Tarih, '0') & '|' as %LinkKey\nIzinNo\nIzinTuru\nIzinGun",
+        "where": "",
+        "keep": true
+      }
+    },
+    {
+      "id": "Izinler_commentField",
+      "kind": "commentField",
+      "position": {
+        "x": 1000,
+        "y": 1070
+      },
+      "data": {
+        "comments": "IzinNo => label=İzin Kaydı Sayısı; syn=izin kaydı,izin talebi,izin adedi; role=measure; agg=countDistinct; desc=Kaç ayrı izin kaydı girildiği\nIzinTuru => label=İzin Türü; syn=izin tipi,izin çeşidi; role=dimension\nIzinGun => label=İzin Günü; syn=izin,izin günü,izin süresi,tatil,izinli gün; role=measure; agg=sum; desc=Kullanılan izin gün sayısı (yarım gün 0,5)",
+        "keep": true
+      }
+    },
+    {
+      "id": "Izinler_commentTable",
+      "kind": "commentTable",
+      "position": {
+        "x": 1250,
+        "y": 1070
+      },
+      "data": {
+        "comment": "Çalışan izinleri - fact",
+        "keep": true
+      }
+    },
+    {
+      "id": "Izinler_dataQualityCheck",
+      "kind": "dataQualityCheck",
+      "position": {
+        "x": 1500,
+        "y": 1070
+      },
+      "data": {
+        "checks": "satir = 600",
+        "action": "uyar",
+        "keep": true
+      }
+    },
+    {
+      "id": "Link_Izin",
+      "kind": "transform",
+      "position": {
+        "x": 750,
+        "y": 1220
+      },
+      "data": {
+        "table": "Link_Izin",
+        "fields": "Num(CalisanNo, '0') & '|' & Num(Tarih, '0') & '|' as %LinkKey\nCalisanNo\nTarih",
+        "where": "",
+        "keep": false
+      }
+    },
+    {
+      "id": "Calisma_Tmp",
+      "kind": "autoGenerate",
+      "position": {
+        "x": 0,
+        "y": 1380
+      },
+      "data": {
+        "table": "Calisma_Tmp",
+        "count": "1050",
+        "fields": "RecNo() as R\nMod(Mod(RecNo() * 7919 + 51, $(vP)) * $(vA), $(vP)) as H1",
+        "whileCond": "",
+        "keep": false
+      },
+      "note": "Çalışan x ay çalışma saatleri"
+    },
+    {
+      "id": "Calisma_Tmp_pl1",
+      "kind": "precedingLoad",
+      "position": {
+        "x": 250,
+        "y": 1380
+      },
+      "data": {
+        "fields": "1001 + Mod(R - 1, 30) as CalisanNo\nDate(AddMonths(MakeDate(2024, 1, 1), Floor((R - 1) / 30))) as Tarih\n140 + Mod(H1, 41) as CalismaSaat",
+        "where": "",
+        "groupBy": "",
+        "keep": false
+      }
+    },
+    {
+      "id": "Calisma",
+      "kind": "transform",
+      "position": {
+        "x": 750,
+        "y": 1380
+      },
+      "data": {
+        "table": "Calisma",
+        "fields": "Num(CalisanNo, '0') & '|' & Num(Tarih, '0') & '|' as %LinkKey\nCalismaSaat",
+        "where": "",
+        "keep": true
+      }
+    },
+    {
+      "id": "Calisma_commentField",
+      "kind": "commentField",
+      "position": {
+        "x": 1000,
+        "y": 1380
+      },
+      "data": {
+        "comments": "CalismaSaat => label=Çalışma Süresi; syn=çalışma saati,mesai,efor,çalışılan saat,çalışma; role=measure; agg=sum; desc=Aylık toplam çalışma saati",
+        "keep": true
+      }
+    },
+    {
+      "id": "Calisma_commentTable",
+      "kind": "commentTable",
+      "position": {
+        "x": 1250,
+        "y": 1380
+      },
+      "data": {
+        "comment": "Çalışan x ay çalışma saatleri - fact",
+        "keep": true
+      }
+    },
+    {
+      "id": "Calisma_dataQualityCheck",
+      "kind": "dataQualityCheck",
+      "position": {
+        "x": 1500,
+        "y": 1380
+      },
+      "data": {
+        "checks": "satir = 1050",
+        "action": "uyar",
+        "keep": true
+      }
+    },
+    {
+      "id": "Link_Calisma",
+      "kind": "transform",
+      "position": {
+        "x": 750,
+        "y": 1530
+      },
+      "data": {
+        "table": "Link_Calisma",
+        "fields": "Num(CalisanNo, '0') & '|' & Num(Tarih, '0') & '|' as %LinkKey\nCalisanNo\nTarih",
+        "where": "",
+        "keep": false
+      }
+    },
+    {
+      "id": "Link_concat",
+      "kind": "concat",
+      "position": {
+        "x": 1000,
+        "y": 1690
+      },
+      "data": {
+        "keep": false
+      },
+      "note": "Dört fact'in ortak anahtarları tek tabloda"
+    },
+    {
+      "id": "Link",
+      "kind": "transform",
+      "position": {
+        "x": 1250,
+        "y": 1690
+      },
+      "data": {
+        "table": "Link",
+        "fields": "%LinkKey\nCalisanNo\nTarih\n%StatuKod",
+        "where": "",
+        "distinct": true,
+        "keep": true
+      }
+    },
+    {
+      "id": "Link_commentTable",
+      "kind": "commentTable",
+      "position": {
+        "x": 1500,
+        "y": 1690
+      },
+      "data": {
+        "comment": "Fact tablolarını ortak boyutlara bağlayan link tablosu",
+        "keep": true
+      }
+    },
+    {
+      "id": "Link_dataQualityCheck",
+      "kind": "dataQualityCheck",
+      "position": {
+        "x": 1750,
+        "y": 1690
+      },
+      "data": {
+        "checks": "satir = 4743",
+        "action": "uyar",
+        "keep": true
+      }
+    },
+    {
+      "id": "Takvim",
+      "kind": "autoGenerate",
+      "position": {
+        "x": 0,
+        "y": 1870
+      },
+      "data": {
+        "table": "Takvim",
+        "count": "$(vGunSayisi)",
+        "fields": "Date($(vBaslangic) + RecNo() - 1) as Tarih",
+        "whileCond": "",
+        "keep": false
+      },
+      "note": "01.01.2024 - 30.11.2026 kesintisiz"
+    },
+    {
+      "id": "Takvim_pl1",
+      "kind": "precedingLoad",
+      "position": {
+        "x": 250,
+        "y": 1870
+      },
+      "data": {
+        "fields": "Tarih\nYear(Tarih) as Yil\nDual('Ç' & Ceil(Month(Tarih) / 3), Ceil(Month(Tarih) / 3)) as Ceyrek\nDual(Date(Tarih, 'MMMM'), Month(Tarih)) as Ay\nDate(MonthStart(Tarih), 'MMM YYYY') as YilAy\nWeekDay(Tarih) as Gun",
+        "where": "",
+        "groupBy": "",
+        "keep": true
+      }
+    },
+    {
+      "id": "Takvim_commentField",
+      "kind": "commentField",
+      "position": {
+        "x": 500,
+        "y": 1870
+      },
+      "data": {
+        "comments": "Tarih => label=Tarih; syn=gün,zaman,dönem,kayıt tarihi; role=date; priority=1; fmt=DD.MM.YYYY; desc=Olay/talep/izin tarihi; çalışma süresinde ayın ilk günü\nYil => label=Yıl; syn=sene; role=dimension\nCeyrek => label=Çeyrek; syn=quarter,dönem; role=dimension\nAy => label=Ay; syn=ay adı; role=dimension; desc=Yıldan bağımsız ay (Ocak..Aralık)\nYilAy => label=Yıl-Ay; syn=aylık,ay bazında,dönem; role=dimension; desc=Yıl ile birlikte ay (Oca 2026)\nGun => label=Haftanın Günü; syn=gün adı,hafta günü; role=dimension",
+        "keep": true
+      }
+    },
+    {
+      "id": "Takvim_commentTable",
+      "kind": "commentTable",
+      "position": {
+        "x": 750,
+        "y": 1870
+      },
+      "data": {
+        "comment": "Ana takvim (Tarih)",
+        "keep": true
+      }
+    },
+    {
+      "id": "Takvim_dataQualityCheck",
+      "kind": "dataQualityCheck",
+      "position": {
+        "x": 1000,
+        "y": 1870
+      },
+      "data": {
+        "checks": "satir = 1065",
+        "action": "uyar",
+        "keep": true
+      }
+    },
+    {
+      "id": "Hedef_Genis",
+      "kind": "loadInline",
+      "position": {
+        "x": 0,
+        "y": 2030
+      },
+      "data": {
+        "table": "Hedef_Genis",
+        "data": "%TakimNo, Senaryo, Olay Kapatma, Talep Karşılama\n1, Bütçe, 250, 90\n1, Revize, 270, 95\n2, Bütçe, 200, 80\n2, Revize, 210, 85\n3, Bütçe, 230, 85\n3, Revize, 220, 80\n4, Bütçe, 300, 70\n4, Revize, 320, 75\n5, Bütçe, 210, 88\n5, Revize, 215, 90\n6, Bütçe, 320, 110\n6, Revize, 330, 115\n7, Bütçe, 180, 75\n7, Revize, 190, 80",
+        "fields": "*",
+        "where": "",
+        "keep": false
+      }
+    },
+    {
+      "id": "Hedefler",
+      "kind": "crosstable",
+      "position": {
+        "x": 250,
+        "y": 2030
+      },
+      "data": {
+        "table": "Hedefler",
+        "qualifiers": "%TakimNo\nSenaryo",
+        "columns": "",
+        "attributeField": "HedefTipi",
+        "valueField": "HedefDeger",
+        "keep": true
+      }
+    },
+    {
+      "id": "Hedefler_commentField",
+      "kind": "commentField",
+      "position": {
+        "x": 500,
+        "y": 2030
+      },
+      "data": {
+        "comments": "HedefTipi => label=Hedef Tipi; syn=hedef türü; role=dimension\nHedefDeger => label=Hedef; syn=hedef,hedef değer,target,hedeflenen; role=measure; agg=sum; desc=Takım bazında 2026 hedefleri; Hedef Tipi ve Senaryo seçilmeden toplanamaz\nSenaryo => label=Senaryo; syn=bütçe senaryosu,plan versiyonu; role=dimension; desc=Bütçe (ilk plan) veya Revize (güncellenmiş plan)",
+        "keep": true
+      }
+    },
+    {
+      "id": "Hedefler_commentTable",
+      "kind": "commentTable",
+      "position": {
+        "x": 750,
+        "y": 2030
+      },
+      "data": {
+        "comment": "Takım hedefleri (crosstable, dikey) - fact; pivot=HedefTipi,Senaryo",
+        "keep": true
+      }
+    },
+    {
+      "id": "Hedefler_dataQualityCheck",
+      "kind": "dataQualityCheck",
+      "position": {
+        "x": 1000,
+        "y": 2030
+      },
+      "data": {
+        "checks": "satir = 28",
+        "action": "uyar",
+        "keep": true
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_Takim_Takim_commentField",
+      "source": "Takim",
+      "target": "Takim_commentField",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Calisan_Calisan_commentField",
+      "source": "Calisan",
+      "target": "Calisan_commentField",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Statu_Statu_commentField",
+      "source": "Statu",
+      "target": "Statu_commentField",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Oncelik_Oncelik_commentField",
+      "source": "Oncelik",
+      "target": "Oncelik_commentField",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Tarife_Tarife_commentField",
+      "source": "Tarife",
+      "target": "Tarife_commentField",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Olay_Tmp_Olay_Tmp_pl1",
+      "source": "Olay_Tmp",
+      "target": "Olay_Tmp_pl1",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Olay_Tmp_pl1_Olay_Tmp_pl2",
+      "source": "Olay_Tmp_pl1",
+      "target": "Olay_Tmp_pl2",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Olay_Tmp_pl2_Olaylar",
+      "source": "Olay_Tmp_pl2",
+      "target": "Olaylar",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Olaylar_Olaylar_commentField",
+      "source": "Olaylar",
+      "target": "Olaylar_commentField",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Olaylar_commentField_Olaylar_commentTable",
+      "source": "Olaylar_commentField",
+      "target": "Olaylar_commentTable",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Olaylar_commentTable_Olaylar_dataQualityCheck",
+      "source": "Olaylar_commentTable",
+      "target": "Olaylar_dataQualityCheck",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Olay_Tmp_pl2_Link_Tmp",
+      "source": "Olay_Tmp_pl2",
+      "target": "Link_Tmp",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Talep_Tmp_Talep_Tmp_pl1",
+      "source": "Talep_Tmp",
+      "target": "Talep_Tmp_pl1",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Talep_Tmp_pl1_Talep_Tmp_pl2",
+      "source": "Talep_Tmp_pl1",
+      "target": "Talep_Tmp_pl2",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Talep_Tmp_pl2_Talepler",
+      "source": "Talep_Tmp_pl2",
+      "target": "Talepler",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Talepler_Talepler_commentField",
+      "source": "Talepler",
+      "target": "Talepler_commentField",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Talepler_commentField_Talepler_commentTable",
+      "source": "Talepler_commentField",
+      "target": "Talepler_commentTable",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Talepler_commentTable_Talepler_dataQualityCheck",
+      "source": "Talepler_commentTable",
+      "target": "Talepler_dataQualityCheck",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Talep_Tmp_pl2_Link_Talep",
+      "source": "Talep_Tmp_pl2",
+      "target": "Link_Talep",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Izin_Tmp_Izin_Tmp_pl1",
+      "source": "Izin_Tmp",
+      "target": "Izin_Tmp_pl1",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Izin_Tmp_pl1_Izinler",
+      "source": "Izin_Tmp_pl1",
+      "target": "Izinler",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Izinler_Izinler_commentField",
+      "source": "Izinler",
+      "target": "Izinler_commentField",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Izinler_commentField_Izinler_commentTable",
+      "source": "Izinler_commentField",
+      "target": "Izinler_commentTable",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Izinler_commentTable_Izinler_dataQualityCheck",
+      "source": "Izinler_commentTable",
+      "target": "Izinler_dataQualityCheck",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Izin_Tmp_pl1_Link_Izin",
+      "source": "Izin_Tmp_pl1",
+      "target": "Link_Izin",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Calisma_Tmp_Calisma_Tmp_pl1",
+      "source": "Calisma_Tmp",
+      "target": "Calisma_Tmp_pl1",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Calisma_Tmp_pl1_Calisma",
+      "source": "Calisma_Tmp_pl1",
+      "target": "Calisma",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Calisma_Calisma_commentField",
+      "source": "Calisma",
+      "target": "Calisma_commentField",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Calisma_commentField_Calisma_commentTable",
+      "source": "Calisma_commentField",
+      "target": "Calisma_commentTable",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Calisma_commentTable_Calisma_dataQualityCheck",
+      "source": "Calisma_commentTable",
+      "target": "Calisma_dataQualityCheck",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Calisma_Tmp_pl1_Link_Calisma",
+      "source": "Calisma_Tmp_pl1",
+      "target": "Link_Calisma",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Link_Tmp_Link_concat",
+      "source": "Link_Tmp",
+      "target": "Link_concat",
+      "targetHandle": "hedef"
+    },
+    {
+      "id": "e_Link_Talep_Link_concat",
+      "source": "Link_Talep",
+      "target": "Link_concat",
+      "targetHandle": "kaynak"
+    },
+    {
+      "id": "e_Link_Izin_Link_concat",
+      "source": "Link_Izin",
+      "target": "Link_concat",
+      "targetHandle": "kaynak"
+    },
+    {
+      "id": "e_Link_Calisma_Link_concat",
+      "source": "Link_Calisma",
+      "target": "Link_concat",
+      "targetHandle": "kaynak"
+    },
+    {
+      "id": "e_Link_concat_Link",
+      "source": "Link_concat",
+      "target": "Link",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Link_Link_commentTable",
+      "source": "Link",
+      "target": "Link_commentTable",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Link_commentTable_Link_dataQualityCheck",
+      "source": "Link_commentTable",
+      "target": "Link_dataQualityCheck",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Takvim_Takvim_pl1",
+      "source": "Takvim",
+      "target": "Takvim_pl1",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Takvim_pl1_Takvim_commentField",
+      "source": "Takvim_pl1",
+      "target": "Takvim_commentField",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Takvim_commentField_Takvim_commentTable",
+      "source": "Takvim_commentField",
+      "target": "Takvim_commentTable",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Takvim_commentTable_Takvim_dataQualityCheck",
+      "source": "Takvim_commentTable",
+      "target": "Takvim_dataQualityCheck",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Hedef_Genis_Hedefler",
+      "source": "Hedef_Genis",
+      "target": "Hedefler",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Hedefler_Hedefler_commentField",
+      "source": "Hedefler",
+      "target": "Hedefler_commentField",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Hedefler_commentField_Hedefler_commentTable",
+      "source": "Hedefler_commentField",
+      "target": "Hedefler_commentTable",
+      "targetHandle": "in"
+    },
+    {
+      "id": "e_Hedefler_commentTable_Hedefler_dataQualityCheck",
+      "source": "Hedefler_commentTable",
+      "target": "Hedefler_dataQualityCheck",
+      "targetHandle": "in"
+    }
+  ]
+}
