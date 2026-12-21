@@ -644,6 +644,7 @@ Serhan'ın kararı: WHERE/WHILE ve Distinct, Order By, Group By, RowWindow, Limi
 - Ham script açıcısı: `A and B` / `A or B` koşulları bir taraf belliyse çözülür; açılmamış `$(…)` içeren koşullar artık yanlışlıkla çözülmez; içi boş kalan IF blokları atılır.
 - **Ajansız reload görevi (`ajan.mod: "qrs"`).** Ajan kurulmadan QMC görevi: tasarımcı sunucusu QRS'e (`ajan.qrsUrl`, ör. `https://qlik-server:4242`) `qlik.auth` sertifikalarıyla (type `cert`) doğrudan gider; uygulamanın görevini bulur, yoksa `QSD reload <appId>` adıyla oluşturur (`ajan.gorevYoksaOlustur`), zaman aşımını `reload.maxDakika`'ya eşitler (`ajan.zamanAsiminiGuncelle`), başlatır, durumunu okur, durdurur. Canlı log yoktur: reload bitince script log QRS'ten indirilir ve adımlar o an işaretlenir (süreler log zamanlarından). QVD silme/çöp kutusu bu modda yoktur. Gerekli: tasarımcı sunucusundan Qlik merkezi düğümüne TCP 4242; QRS kullanıcısı `ajan.qrsKullanici`.
 - `ajan.mod: kapali` iken Çalıştır yalnız doğrudan Engine reload yapar (görev açılmaz).
+- **Preceding load düzeltmesi (gerçek Qlik'te görüldü):** Qlik, ifadenin ortasındaki `$(vPL)` açılımındaki `;` karakterlerini ayrı LOAD saymıyor; katmanlar sessizce yok sayılıyordu (tabloda yalnız alttaki LOAD'un alanları kalıyordu, sonraki adımda "field not found"). Artık preceding load'u olan adımda kütüphane rutini satır içine açılır ve katmanlar düz metin olarak yazılır (`// AutoGen (preceding load için satır içine açıldı)`). Preceding adımları kaynağının hemen arkasından numaralanır.
 
 ## Geliştirme
 
