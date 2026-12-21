@@ -341,8 +341,8 @@ okunur (yalnızca başlık okunur; satır sayısı, etiketler ve alan yorumları
 
 **Tuval.** Tuvalde tarayıcının sağ tık menüsü kapalıdır.
 
-**İki çeşit .qvs (v0.7.2).** ".qvs indir ▾" iki seçenek sunar:
-- *Tasarımcı script'i*: panelde görünen hal (lineage kütüphanesi çağrıları, kolon lineage).
+**İki çeşit .qvs (v0.7.2; v1.8.3'ten beri tek seçimle).** "Üretilen script" sekmesindeki açılır kutu hem görünümü hem "Kopyala" ve ".qvs indir"i belirler:
+- *Lineage üzerinden* (varsayılan): tasarımcı script'i, panelde görünen hal (lineage kütüphanesi çağrıları, kolon lineage).
 - *Ham script* (`<ad>_ham.qvs`): tasarımcı hiç yokmuş gibi elle yazılmış düz Qlik script'i. CALL'lar kütüphane
   gövdeleriyle açılır; lineage, ModelSnapshot, KolonLineage, `vLin*` değişkenleri, Must_Include ve SQL etiket
   yorumları yoktur. LOAD'lar etiket / LOAD / alanlar alt alta / FROM-WHERE ayrı satırda yazılır.
@@ -653,6 +653,10 @@ Serhan'ın kararı: WHERE/WHILE ve Distinct, Order By, Group By, RowWindow, Limi
 - **Ajansız reload görevi (`ajan.mod: "qrs"`).** Ajan kurulmadan QMC görevi: tasarımcı sunucusu QRS'e (`ajan.qrsUrl`, ör. `https://qlik-server:4242`) `qlik.auth` sertifikalarıyla (type `cert`) doğrudan gider; uygulamanın görevini bulur, yoksa `QSD reload <appId>` adıyla oluşturur (`ajan.gorevYoksaOlustur`), zaman aşımını `reload.maxDakika`'ya eşitler (`ajan.zamanAsiminiGuncelle`), başlatır, durumunu okur, durdurur. Canlı log yoktur: reload bitince script log QRS'ten indirilir ve adımlar o an işaretlenir (süreler log zamanlarından). QVD silme/çöp kutusu bu modda yoktur. Gerekli: tasarımcı sunucusundan Qlik merkezi düğümüne TCP 4242; QRS kullanıcısı `ajan.qrsKullanici`.
 - `ajan.mod: kapali` iken Çalıştır yalnız doğrudan Engine reload yapar (görev açılmaz).
 - **Preceding load düzeltmesi (gerçek Qlik'te görüldü):** Qlik, ifadenin ortasındaki `$(vPL)` açılımındaki `;` karakterlerini ayrı LOAD saymıyor; katmanlar sessizce yok sayılıyordu (tabloda yalnız alttaki LOAD'un alanları kalıyordu, sonraki adımda "field not found"). Artık preceding load'u olan adımda kütüphane rutini satır içine açılır ve katmanlar düz metin olarak yazılır (`// AutoGen (preceding load için satır içine açıldı)`). Preceding adımları kaynağının hemen arkasından numaralanır.
+
+### v1.8.3: Script görünümü seçimi (2026-12-21)
+
+- "Üretilen script" araç çubuğunda açılır kutu: **Lineage üzerinden** (varsayılan, Qlik'e gönderilen tasarımcı script'i) ya da **Ham script**. Görünüm, Kopyala ve ".qvs indir" bu tek seçime göre çalışır (ham seçiliyken dosya `<ad>_ham.qvs`). Seçim tarayıcıda hatırlanır. Eski ".qvs indir ▾" menüsü kaldırıldı. Ham görünümde satıra tıklayınca düğüm seçilmez.
 
 ## Geliştirme
 
