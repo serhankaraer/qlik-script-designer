@@ -636,6 +636,7 @@ Serhan'ın kararı: WHERE/WHILE ve Distinct, Order By, Group By, RowWindow, Limi
   - Engine'in `qLineInTab` değeri 1 tabanlı; hata bir alt satırda (ör. `ELSE`) gösteriliyordu, düzeltildi.
   - Gömülü lineage kütüphanesindeki (`///$tab Lineage`) hatalar gösterilmez ve gönderimi durdurmaz: SUB gövdeleri çalışma anında dolan değişkenlerle çalışır (`LOAD $(vOn) $(vF) FROM [$(pDosya)]`), statik denetim bunları boş görüp yanlış hata verir.
   - `$(…)` içeren deyimdeki hata ⚠ uyarı olarak gösterilir, gönderimi/önizlemeyi durdurmaz (değişkenin değeri denetimde bilinmez).
+- Variable bileşeninde değişken adı kutusu daralıyordu (LET/SET seçimi tüm genişliği alıyordu); düzeltildi.
 
 ## Geliştirme
 
