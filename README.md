@@ -137,7 +137,8 @@ sağda **özellik paneli** bulunur.
    - Akışta hata varsa gönderme kapalıdır.
 
 **Palet** katalogdaki 8 grupta durur (Kaynaklar, Dönüştürme, Birleştirme, Model ve metadata, Çıktı,
-Akış kontrolü, Oturum ve ayarlar, Kalıplar). Gruplar başlığa tıklayınca açılır/kapanır; üstteki arama kutusu
+Akış kontrolü, Oturum ve ayarlar, Kalıplar); yönetici farklı gruplamalar tanımlayıp kullanıcılara atayabilir
+(bkz. Yönetim ekranı, Bileşen grupları). Gruplar başlığa tıklayınca açılır/kapanır; üstteki arama kutusu
 ad ve açıklamada arar.
 
 **Kapsayıcılar** (ForEach, ForNext, DoLoop, IfElse, SwitchCase, ErrorMode) tuvalde kesikli kenarlı kutudur.
@@ -207,7 +208,7 @@ Notlar:
 
 - **Kullanıcı**: v0.5'te SSO + AD form girişi geldi, aşağıya bakın.
 - **Yetki dosyası**: `server/data/yetki.json` (ilk açılışta `config/yetki.ornek.json`'dan kopyalanır, değişince sunucuyu
-  yeniden başlatmaya gerek yok). Roller: `gruplar` (palet grupları), `bloklar`, `haric`, `yollar` (izinli `lib://` önekleri),
+  yeniden başlatmaya gerek yok). Roller: `gruplar` (sabit bileşen kategorileri; paletteki gruplamadan bağımsız), `bloklar`, `haric`, `yollar` (izinli `lib://` önekleri),
   `baglantilar`, `gonder`, `reload`. `kullanicilar` kullanıcıyı rollere bağlar, `"*"` varsayılan roldür.
   Depo bir arayüzün arkasında (`PolicyStore`); SQLite'a geçişte yalnızca bu sınıf değişir.
 - **Palet** yalnızca izinli bileşenleri gösterir. Yetkisiz bileşen, bağlantı ya da klasör içeren akış (ör. içe aktarılmış JSON)
@@ -469,7 +470,14 @@ Adres: `http://<sunucu>:3100/admin` (üst çubukta **⚙ Yönetim**, yalnızca y
 Sekmeler:
 
 - **Kurallar.** Qlik Sense güvenlik kurallarına benzer. Her kural: kaynak deseni (`*` joker), eylemler, etki (grant / deny), kime (kullanıcı, AD grubu, rol ya da herkes), etkin/pasif, açıklama.
-- **Roller.** Rol formu: seviye, palet grupları, ek/hariç bileşenler, okuma ve yazma klasörleri, bağlantılar, gönder / reload / silme / yönetim.
+- **Roller.** Rol formu: seviye, izinli bileşen kategorileri, ek/hariç bileşenler, okuma ve yazma klasörleri, bağlantılar, gönder / reload / silme / yönetim.
+- **Bileşen grupları.** Paletteki başlıklar buradan yönetilir; birden çok gruplama tanımlanabilir.
+  - Standart gruplama kodla gelir ve değiştirilemez; "Kopyala" ile düzenlenebilir bir kopyası çıkar. "+ Yeni gruplama" boş başlar.
+  - Gruplar eklenir, silinir, adlandırılır, sıralanır. Bileşen gruplar arasında ve grup içinde sürüklenir; aynı bileşen birden çok grupta olabilir.
+  - Atama: herkes, rol, AD grubu, kullanıcı. En belirli düzey geçerlidir (kullanıcı > AD grubu > rol > herkes). O düzeyde birden çok gruplama varsa kullanıcı paletin üstündeki listeden seçer, seçim tarayıcıda hatırlanır. Hiç ataması olmayan Standart'ı görür.
+  - Hiçbir gruba konmayan bileşenler (yeni sürümle gelenler dahil) "Diğer" başlığında çıkar; istenirse gizlenir.
+  - **Gruplama yetki değildir.** İzin vermez, kaldırmaz; kaynak adları (`Sources_LoadQvd`) da değişmez. Yasaklamak için Roller ya da Kurallar kullanılır.
+  - `yetki.json` içinde `gruplamalar`: `[{ "id": "g1", "ad": "Sade", "gruplar": [{ "ad": "Oku", "bilesenler": ["loadQvd"] }], "digerGoster": false, "atama": { "roller": ["analist-temel"] } }]`.
 - **Kullanıcılar ve AD grupları.** Kişi ya da grup başına rol işaretleme.
 - **Genel ayarlar.** Reload en fazla süre (`maxDakika`), önizleme sınırları, join koruması, otomatik aktarım. Rol / uygulama / kullanıcı katmanları JSON olarak.
 - **Etkin yetki (denetim).** "Bu kişi, grup ya da rol neler yapabilir" ve "bu kaynakta kim ne yapabilir" sorguları; her satırda sonucu belirleyen kural ya da rol yazılır. Kaydetmeden önce taslakla denenebilir.
@@ -482,7 +490,7 @@ Kaynak adları (İngilizce):
 
 | Kaynak | Anlamı | Eylemler |
 |---|---|---|
-| `Sources_*`, `Transform_*`, `Combine_*`, `Model_*`, `Output_*`, `Flow_*`, `Session_*`, `Patterns_*` | Palet grubu | read |
+| `Sources_*`, `Transform_*`, `Combine_*`, `Model_*`, `Output_*`, `Flow_*`, `Session_*`, `Patterns_*` | Bileşen kategorisi (sabit) | read |
 | `Sources_LoadQvd` | Bileşen (paletten kalkar / eklenir) | read |
 | `Sources_LoadQvd_where` | Parametre: read deny = gizli, modify deny = kilitli | read, modify |
 | `Connection_<ad>` | Veri bağlantısı | read |
