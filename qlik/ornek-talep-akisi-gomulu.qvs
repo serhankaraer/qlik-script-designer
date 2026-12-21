@@ -767,15 +767,6 @@ LET vAI_Sahip = 'BI ekibi';
 
 // ── [2] LoadQvd: Talep_Jira
 //    Jira kayıtları
-//    Ham karşılığı:
-//    | [Talep_Jira]:
-//    | NoConcatenate LOAD
-//    |     IssueKey as TalepNo,
-//    |     Summary as Baslik,
-//    |     TeamId as KaynakTakimId,
-//    |     'Jira' as Kaynak,
-//    |     Date(Floor(Created)) as AcilisTarihi
-//    | FROM [lib://QVD/Jira_Issue.qvd] (qvd);
 TRACE ##QSD jira BASLA;
 SET vLinDugum = jira;
 LET vLinSablon = 'lib://QVD/Jira_Issue.qvd';
@@ -790,16 +781,6 @@ SET vLinSablon = ;
 TRACE ##QSD jira BITTI;
 
 // ── [3] LoadQvd: Talep_TFS
-//    Ham karşılığı:
-//    | [Talep_TFS]:
-//    | NoConcatenate LOAD
-//    |     WorkItemId as TalepNo,
-//    |     Title as Baslik,
-//    |     AreaPath as KaynakTakimId,
-//    |     'TFS' as Kaynak,
-//    |     Date(Floor(CreatedDate)) as AcilisTarihi
-//    | FROM [lib://QVD/TFS_WorkItem.qvd] (qvd)
-//    | WHERE State <> 'Removed';
 TRACE ##QSD tfs BASLA;
 SET vLinDugum = tfs;
 LET vLinSablon = 'lib://QVD/TFS_WorkItem.qvd';
@@ -816,10 +797,6 @@ TRACE ##QSD tfs BITTI;
 
 // ── [4] Concat: Talep_Jira
 //    İki kaynağın talepleri tek tabloda
-//    Ham karşılığı:
-//    | Concatenate([Talep_Jira]) LOAD
-//    |     *
-//    | RESIDENT [Talep_TFS];
 TRACE ##QSD birlesik BASLA;
 SET vLinDugum = birlesik;
 CALL ConcatTo('Talep_Jira', 'Talep_TFS');
@@ -828,12 +805,6 @@ CALL DropTable('Talep_TFS');   // otomatik: ara tablo
 
 // ── [5] LoadMap: TakimMap
 //    Data steward onaylı Kaynak|ID -> TakimKodu eşlemesi
-//    Ham karşılığı:
-//    | [TakimMap]:
-//    | MAPPING LOAD
-//    |     Kaynak & '|' & KaynakTakimId as Anahtar,
-//    |     TakimKodu
-//    | FROM [lib://Meta/Takim_Esleme.qvd] (qvd);
 TRACE ##QSD takimmap BASLA;
 SET vLinDugum = takimmap;
 LET vLinSablon = 'lib://Meta/Takim_Esleme.qvd';
@@ -846,12 +817,6 @@ SET vLinSablon = ;
 TRACE ##QSD takimmap BITTI;
 
 // ── [6] Resident: Talep
-//    Ham karşılığı:
-//    | [Talep]:
-//    | NoConcatenate LOAD
-//    |     *,
-//    |     ApplyMap('TakimMap', Kaynak & '|' & KaynakTakimId, 'ESLESMEDI') as TakimKodu
-//    | RESIDENT [Talep_Jira];
 TRACE ##QSD talep BASLA;
 SET vLinDugum = talep;
 SET vF =
@@ -862,13 +827,6 @@ TRACE ##QSD talep BITTI;
 CALL DropTable('Talep_Jira');   // otomatik: ara tablo
 
 // ── [7] LoadQvd: Takim
-//    Ham karşılığı:
-//    | [Takim]:
-//    | NoConcatenate LOAD
-//    |     TakimKodu,
-//    |     TakimAdi,
-//    |     Direktorluk
-//    | FROM [lib://QVD/Takim.qvd] (qvd);
 TRACE ##QSD takim BASLA;
 SET vLinDugum = takim;
 LET vLinSablon = 'lib://QVD/Takim.qvd';
@@ -881,10 +839,6 @@ SET vLinSablon = ;
 TRACE ##QSD takim BITTI;
 
 // ── [8] Join: Talep
-//    Ham karşılığı:
-//    | Left Join([Talep]) LOAD
-//    |     *
-//    | RESIDENT [Takim];
 TRACE ##QSD join BASLA;
 SET vLinDugum = join;
 CALL JoinTo('Talep', 'Takim', 'Left', 'TakimKodu');
@@ -893,8 +847,6 @@ CALL DropTable('Takim');   // otomatik: ara tablo
 
 // ── [9] DropFields: Talep
 //    Ara alan temizliği
-//    Ham karşılığı:
-//    | DROP FIELDS KaynakTakimId FROM [Talep];
 TRACE ##QSD drop BASLA;
 SET vLinDugum = drop;
 SET vF = KaynakTakimId;
@@ -902,8 +854,6 @@ CALL DropFields('Talep');
 TRACE ##QSD drop BITTI;
 
 // ── [10] StoreQvd: Talep
-//    Ham karşılığı:
-//    | STORE [Talep] INTO [lib://QVD/Talep.qvd] (qvd);
 TRACE ##QSD store BASLA;
 SET vLinDugum = store;
 LET vLinSablon = 'lib://QVD/Talep.qvd';
@@ -984,3 +934,73 @@ IF $(vLinGecmis) = 1 THEN
   STORE [_KolonLineage] INTO [$(vLinDir)/KolonLineage_$(vLinApp)_$(vLinDamga).qvd] (qvd);
 END IF
 DROP TABLE [_KolonLineage];
+///$tab Ham script (okuma için)
+// =====================================================================
+// Bu sekme yalnız okumak içindir: akışın elle yazılmış gibi ham Qlik karşılığı.
+// Tüm satırlar yorumdur, çalışmaz. Tasarımcı sekmesi her gönderimde bununla birlikte yenilenir.
+// Lineage, canlı izleme, join koruması ve bellek ölçümü bu sekmede gösterilmez.
+// =====================================================================
+// // Teknoloji talepleri (2026-12-14)
+//
+// LET vAI_Aktif = 'Evet';
+// LET vAI_Konu = 'Teknoloji talepleri';
+// LET vAI_Aciklama = 'Jira ve TFS taleplerinin takım bazında sayısı ve açılış tarihleri.';
+// LET vAI_AnaApp = 'Talep sayısı';
+// LET vAI_Sahip = 'BI ekibi';
+//
+// // Jira kayıtları
+// [Talep_Jira]:
+// NoConcatenate LOAD
+//     IssueKey as TalepNo,
+//     Summary as Baslik,
+//     TeamId as KaynakTakimId,
+//     'Jira' as Kaynak,
+//     Date(Floor(Created)) as AcilisTarihi
+// FROM [lib://QVD/Jira_Issue.qvd] (qvd);
+//
+// [Talep_TFS]:
+// NoConcatenate LOAD
+//     WorkItemId as TalepNo,
+//     Title as Baslik,
+//     AreaPath as KaynakTakimId,
+//     'TFS' as Kaynak,
+//     Date(Floor(CreatedDate)) as AcilisTarihi
+// FROM [lib://QVD/TFS_WorkItem.qvd] (qvd)
+// WHERE State <> 'Removed';
+//
+// // İki kaynağın talepleri tek tabloda
+// Concatenate([Talep_Jira]) LOAD
+//     *
+// RESIDENT [Talep_TFS];
+// DROP TABLE [Talep_TFS];
+//
+// // Data steward onaylı Kaynak|ID -> TakimKodu eşlemesi
+// [TakimMap]:
+// MAPPING LOAD
+//     Kaynak & '|' & KaynakTakimId as Anahtar,
+//     TakimKodu
+// FROM [lib://Meta/Takim_Esleme.qvd] (qvd);
+//
+// [Talep]:
+// NoConcatenate LOAD
+//     *,
+//     ApplyMap('TakimMap', Kaynak & '|' & KaynakTakimId, 'ESLESMEDI') as TakimKodu
+// RESIDENT [Talep_Jira];
+// DROP TABLE [Talep_Jira];
+//
+// [Takim]:
+// NoConcatenate LOAD
+//     TakimKodu,
+//     TakimAdi,
+//     Direktorluk
+// FROM [lib://QVD/Takim.qvd] (qvd);
+//
+// Left Join([Talep]) LOAD
+//     *
+// RESIDENT [Takim];
+// DROP TABLE [Takim];
+//
+// // Ara alan temizliği
+// DROP FIELDS KaynakTakimId FROM [Talep];
+//
+// STORE [Talep] INTO [lib://QVD/Talep.qvd] (qvd);
