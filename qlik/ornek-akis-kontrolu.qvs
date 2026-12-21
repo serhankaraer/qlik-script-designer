@@ -23,8 +23,6 @@ SET DecimalSep=',';
 SET ThousandSep='.';
 
 // ── [2] Variable
-//    Ham karşılığı:
-//    | SET vOrtam = PROD;
 TRACE ##QSD env BASLA;
 SET vLinDugum = env;
 SET vOrtam = PROD;
@@ -34,14 +32,6 @@ TRACE ##QSD env BITTI;
 //    Üretimde tam veri
 IF '$(vOrtam)' = 'PROD' THEN
   // ── [4] LoadQvd: Olay
-  //    Ham karşılığı:
-  //    | [Olay]:
-  //    | NoConcatenate LOAD
-  //    |     OlayNo,
-  //    |     MusteriNo,
-  //    |     Date(Floor(Acilis)) as Tarih,
-  //    |     Oncelik
-  //    | FROM [lib://QVD/Olay.qvd] (qvd);
   TRACE ##QSD olayP BASLA;
   SET vLinDugum = olayP;
   LET vLinSablon = 'lib://QVD/Olay.qvd';
@@ -59,14 +49,6 @@ IF '$(vOrtam)' = 'PROD' THEN
 //    Test ortamında son 30 gün
 ELSE
   // ── [6] LoadQvd: Olay
-  //    Ham karşılığı:
-  //    | Concatenate([Olay]) LOAD
-  //    |     OlayNo,
-  //    |     MusteriNo,
-  //    |     Date(Floor(Acilis)) as Tarih,
-  //    |     Oncelik
-  //    | FROM [lib://QVD/Olay.qvd] (qvd)
-  //    | WHERE Acilis >= Today() - 30;
   TRACE ##QSD olayT BASLA;
   SET vLinDugum = olayT;
   LET vLinSablon = 'lib://QVD/Olay.qvd';
@@ -89,15 +71,6 @@ FOR EACH vDosya IN FileList('lib://QVD/Aylik/Cagri_*.qvd')
   LET _qsd_tur_loop = $(_qsd_tur_loop) + 1;
   LET vLinTur = If(Len('$(_qsd_turDis_loop)') > 0, '$(_qsd_turDis_loop)/', '') & 'loop#$(_qsd_tur_loop)';
   // ── [8] LoadQvd: Cagri
-  //    Ham karşılığı:
-  //    | [Cagri]:
-  //    | NoConcatenate LOAD
-  //    |     CagriNo,
-  //    |     MusteriNo,
-  //    |     Date(Floor(Baslangic)) as Tarih,
-  //    |     Kanal,
-  //    |     Sure
-  //    | FROM [$(vDosya)] (qvd);
   TRACE ##QSD cagri BASLA;
   SET vLinDugum = cagri;
   LET vLinSablon = 'lib://QVD/Aylik/Cagri_*.qvd';
@@ -119,12 +92,6 @@ LET vLinTur = '$(_qsd_turDis_loop)';
 LET vLinTry1 = Alt($(ScriptErrorCount), 0);
 SET ErrorMode = 0;
   // ── [10] LoadFile: KanalHedef
-  //    Ham karşılığı:
-  //    | [KanalHedef]:
-  //    | NoConcatenate LOAD
-  //    |     Kanal,
-  //    |     HedefAdet
-  //    | FROM [lib://Dosyalar/KanalHedef.xlsx] (ooxml, embedded labels, table is [Hedef]);
   TRACE ##QSD hedef BASLA;
   SET vLinDugum = hedef;
   LET vLinSablon = 'lib://Dosyalar/KanalHedef.xlsx';
@@ -142,44 +109,6 @@ IF Alt($(ScriptErrorCount), 0) > $(vLinTry1) THEN
 END IF
 
 // ── [11] DataQualityCheck: Cagri
-//    Ham karşılığı:
-//    | LET vDQ = 0;
-//    | LET vDQ = Alt(NoOfRows('Cagri'), 0);
-//    | LET vDQok = If($(vDQ) >= 1, 1, 0);
-//    | IF not ($(vDQok) = 1) THEN
-//    |   [_tmp_dq_hata]:
-//    |   LOAD
-//    |       1 as _tmp_x
-//    |   FROM [lib://DQ_KONTROL_BASARISIZ/Cagri.qvd] (qvd);
-//    | END IF
-//    | LET vDQ = 0;
-//    | [_tmp_dq]:
-//    | LOAD
-//    |     Sum(If(Len(Trim([MusteriNo])) = 0, 1, 0)) / RangeMax(Count(1), 1) as _tmp_v
-//    | RESIDENT [Cagri];
-//    | LET vDQ = Num(Alt(Peek('_tmp_v', 0, '_tmp_dq'), 0), '0.######', '.', '');
-//    | DROP TABLE [_tmp_dq];
-//    | LET vDQok = If($(vDQ) <= 0.05, 1, 0);
-//    | IF not ($(vDQok) = 1) THEN
-//    |   [_tmp_dq_hata]:
-//    |   LOAD
-//    |       1 as _tmp_x
-//    |   FROM [lib://DQ_KONTROL_BASARISIZ/Cagri.qvd] (qvd);
-//    | END IF
-//    | LET vDQ = 0;
-//    | [_tmp_dq]:
-//    | LOAD
-//    |     Count([CagriNo]) - Count(DISTINCT [CagriNo]) as _tmp_v
-//    | RESIDENT [Cagri];
-//    | LET vDQ = Alt(Peek('_tmp_v', 0, '_tmp_dq'), 0);
-//    | DROP TABLE [_tmp_dq];
-//    | LET vDQok = If($(vDQ) = 0, 1, 0);
-//    | IF not ($(vDQok) = 1) THEN
-//    |   [_tmp_dq_hata]:
-//    |   LOAD
-//    |       1 as _tmp_x
-//    |   FROM [lib://DQ_KONTROL_BASARISIZ/Cagri.qvd] (qvd);
-//    | END IF
 TRACE ##QSD dq BASLA;
 SET vLinDugum = dq;
 CALL DQ('Cagri', 'satir', '', '>=', '1', 'durdur');
@@ -188,34 +117,6 @@ CALL DQ('Cagri', 'tekil', 'CagriNo', '=', '0', 'durdur');
 TRACE ##QSD dq BITTI;
 
 // ── [12] LinkTable: Link
-//    Ham karşılığı:
-//    | [Link]:
-//    | NoConcatenate LOAD DISTINCT
-//    |     MusteriNo & '|' & Tarih as [LinkKey],
-//    |     MusteriNo,
-//    |     Tarih
-//    | RESIDENT [Olay];
-//    | [_tmp_fact]:
-//    | NoConcatenate LOAD
-//    |     *,
-//    |     MusteriNo & '|' & Tarih as [LinkKey]
-//    | RESIDENT [Olay];
-//    | DROP TABLE [Olay];
-//    | RENAME TABLE [_tmp_fact] TO [Olay];
-//    | DROP FIELDS MusteriNo, Tarih FROM [Olay];
-//    | Concatenate([Link]) LOAD DISTINCT
-//    |     MusteriNo & '|' & Tarih as [LinkKey],
-//    |     MusteriNo,
-//    |     Tarih
-//    | RESIDENT [Cagri];
-//    | [_tmp_fact]:
-//    | NoConcatenate LOAD
-//    |     *,
-//    |     MusteriNo & '|' & Tarih as [LinkKey]
-//    | RESIDENT [Cagri];
-//    | DROP TABLE [Cagri];
-//    | RENAME TABLE [_tmp_fact] TO [Cagri];
-//    | DROP FIELDS MusteriNo, Tarih FROM [Cagri];
 TRACE ##QSD link BASLA;
 SET vLinDugum = link;
 // fact: Olay
@@ -231,14 +132,6 @@ CALL LinkAdd('Link', 'Cagri', 'LinkKey');
 TRACE ##QSD link BITTI;
 
 // ── [13] LoadInline: Kanal
-//    Ham karşılığı:
-//    | [Kanal]: NoConcatenate   LOAD  *
-//    | INLINE [
-//    | Kanal, KanalAdi
-//    | T, Telefon
-//    | W, Web
-//    | M, Mobil
-//    | ];
 TRACE ##QSD kanal BASLA;
 SET vLinDugum = kanal;
 CALL _Basla('Kanal');
@@ -257,8 +150,6 @@ CALL _Bitir('LoadInline', 'Kanal', 'inline');
 TRACE ##QSD kanal BITTI;
 
 // ── [14] StoreFile: Link
-//    Ham karşılığı:
-//    | STORE [Link] INTO [lib://Cikti/Link.csv] (txt, delimiter is ';');
 TRACE ##QSD csv BASLA;
 SET vLinDugum = csv;
 LET vLinSablon = 'lib://Cikti/Link.csv';
@@ -334,3 +225,142 @@ IF $(vLinGecmis) = 1 THEN
   STORE [_KolonLineage] INTO [$(vLinDir)/KolonLineage_$(vLinApp)_$(vLinDamga).qvd] (qvd);
 END IF
 DROP TABLE [_KolonLineage];
+///$tab Ham script (okuma için)
+// =====================================================================
+// Bu sekme yalnız okumak içindir: akışın elle yazılmış gibi ham Qlik karşılığı.
+// Tüm satırlar yorumdur, çalışmaz. Tasarımcı sekmesi her gönderimde bununla birlikte yenilenir.
+// Lineage, canlı izleme, join koruması ve bellek ölçümü bu sekmede gösterilmez.
+// =====================================================================
+// // Çağrı ve olay (akış kontrolü örneği) (2026-12-14)
+//
+// SET DateFormat='DD.MM.YYYY';
+// SET DecimalSep=',';
+// SET ThousandSep='.';
+//
+// SET vOrtam = PROD;
+//
+// // Üretimde tam veri
+// IF '$(vOrtam)' = 'PROD' THEN
+//   [Olay]:
+//   NoConcatenate LOAD
+//       OlayNo,
+//       MusteriNo,
+//       Date(Floor(Acilis)) as Tarih,
+//       Oncelik
+//   FROM [lib://QVD/Olay.qvd] (qvd);
+//
+// // Test ortamında son 30 gün
+// ELSE
+//   Concatenate([Olay]) LOAD
+//       OlayNo,
+//       MusteriNo,
+//       Date(Floor(Acilis)) as Tarih,
+//       Oncelik
+//   FROM [lib://QVD/Olay.qvd] (qvd)
+//   WHERE Acilis >= Today() - 30;
+//
+// END IF
+//
+// FOR EACH vDosya IN FileList('lib://QVD/Aylik/Cagri_*.qvd')
+//   [Cagri]:
+//   NoConcatenate LOAD
+//       CagriNo,
+//       MusteriNo,
+//       Date(Floor(Baslangic)) as Tarih,
+//       Kanal,
+//       Sure
+//   FROM [$(vDosya)] (qvd);
+//
+// NEXT vDosya
+//
+// // Hedef dosyası yoksa reload devam eder
+// LET vTry1 = Alt($(ScriptErrorCount), 0);
+// SET ErrorMode = 0;
+//   [KanalHedef]:
+//   NoConcatenate LOAD
+//       Kanal,
+//       HedefAdet
+//   FROM [lib://Dosyalar/KanalHedef.xlsx] (ooxml, embedded labels, table is [Hedef]);
+//
+// SET ErrorMode = 1;
+// IF Alt($(ScriptErrorCount), 0) > $(vTry1) THEN
+//     TRACE ##HATA Hedef dosyası okunamadı: $(ScriptErrorDetails);
+// END IF
+//
+// LET vDQ = 0;
+// LET vDQ = Alt(NoOfRows('Cagri'), 0);
+// LET vDQok = If($(vDQ) >= 1, 1, 0);
+// IF not ($(vDQok) = 1) THEN
+//   [_tmp_dq_hata]:
+//   LOAD
+//       1 as _tmp_x
+//   FROM [lib://DQ_KONTROL_BASARISIZ/Cagri.qvd] (qvd);
+// END IF
+// LET vDQ = 0;
+// [_tmp_dq]:
+// LOAD
+//     Sum(If(Len(Trim([MusteriNo])) = 0, 1, 0)) / RangeMax(Count(1), 1) as _tmp_v
+// RESIDENT [Cagri];
+// LET vDQ = Num(Alt(Peek('_tmp_v', 0, '_tmp_dq'), 0), '0.######', '.', '');
+// DROP TABLE [_tmp_dq];
+// LET vDQok = If($(vDQ) <= 0.05, 1, 0);
+// IF not ($(vDQok) = 1) THEN
+//   [_tmp_dq_hata]:
+//   LOAD
+//       1 as _tmp_x
+//   FROM [lib://DQ_KONTROL_BASARISIZ/Cagri.qvd] (qvd);
+// END IF
+// LET vDQ = 0;
+// [_tmp_dq]:
+// LOAD
+//     Count([CagriNo]) - Count(DISTINCT [CagriNo]) as _tmp_v
+// RESIDENT [Cagri];
+// LET vDQ = Alt(Peek('_tmp_v', 0, '_tmp_dq'), 0);
+// DROP TABLE [_tmp_dq];
+// LET vDQok = If($(vDQ) = 0, 1, 0);
+// IF not ($(vDQok) = 1) THEN
+//   [_tmp_dq_hata]:
+//   LOAD
+//       1 as _tmp_x
+//   FROM [lib://DQ_KONTROL_BASARISIZ/Cagri.qvd] (qvd);
+// END IF
+//
+// // fact: Olay
+// [Link]:
+// NoConcatenate LOAD DISTINCT
+//     MusteriNo & '|' & Tarih as [LinkKey],
+//     MusteriNo,
+//     Tarih
+// RESIDENT [Olay];
+// [_tmp_fact]:
+// NoConcatenate LOAD
+//     *,
+//     MusteriNo & '|' & Tarih as [LinkKey]
+// RESIDENT [Olay];
+// DROP TABLE [Olay];
+// RENAME TABLE [_tmp_fact] TO [Olay];
+// DROP FIELDS MusteriNo, Tarih FROM [Olay];
+// // fact: Cagri
+// Concatenate([Link]) LOAD DISTINCT
+//     MusteriNo & '|' & Tarih as [LinkKey],
+//     MusteriNo,
+//     Tarih
+// RESIDENT [Cagri];
+// [_tmp_fact]:
+// NoConcatenate LOAD
+//     *,
+//     MusteriNo & '|' & Tarih as [LinkKey]
+// RESIDENT [Cagri];
+// DROP TABLE [Cagri];
+// RENAME TABLE [_tmp_fact] TO [Cagri];
+// DROP FIELDS MusteriNo, Tarih FROM [Cagri];
+//
+// [Kanal]: NoConcatenate   LOAD  *
+// INLINE [
+// Kanal, KanalAdi
+// T, Telefon
+// W, Web
+// M, Mobil
+// ];
+//
+// STORE [Link] INTO [lib://Cikti/Link.csv] (txt, delimiter is ';');
