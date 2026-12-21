@@ -19,6 +19,8 @@ END IF
 
 // ── [1] Variable
 //    Analiz başlangıç tarihi
+//    Ham karşılığı:
+//    | LET vYukleBaslangic = MakeDate(2025, 1, 1);
 TRACE ##QSD var BASLA;
 SET vLinDugum = var;
 LET vYukleBaslangic = MakeDate(2025, 1, 1);
@@ -26,6 +28,41 @@ TRACE ##QSD var BITTI;
 
 // ── [2] IncrementalLoad: Olay_Ham
 //    Sadece yeni/değişen olaylar; silinenler anahtar SQL ile düşer
+//    Ham karşılığı:
+//    | LIB CONNECT TO 'ITSM';
+//    | IF not IsNull(FileSize('lib://QVD/Olay.qvd')) THEN
+//    |   [_tmp_max]:
+//    |   LOAD
+//    |       Max([GuncellemeTarihi]) as _tmp_mx
+//    |   FROM [lib://QVD/Olay.qvd] (qvd);
+//    |   LET vSonTarih = Num(Alt(Peek('_tmp_mx', 0, '_tmp_max'), 0), '0.##########', '.', '');
+//    |   LET vSonTarihMetin = Timestamp(Alt(Peek('_tmp_mx', 0, '_tmp_max'), 0), 'YYYY-MM-DD hh:mm:ss');
+//    |   DROP TABLE [_tmp_max];
+//    | ELSE
+//    |   LET vSonTarih = 0;
+//    |   LET vSonTarihMetin = '1900-01-01 00:00:00';
+//    | END IF
+//    | [Olay_Ham]:
+//    | NoConcatenate LOAD
+//    |     INCIDENT_ID as OlayNo,
+//    |     TITLE as Baslik,
+//    |     SOURCE_SYSTEM as Kaynak,
+//    |     TEAM_ID as KaynakTakimId,
+//    |     Date(Floor(OPENED_AT)) as AcilisTarihi,
+//    |     UPDATED_AT as GuncellemeTarihi,
+//    |     RESOLVE_HOURS as CozumSuresiSaat;
+//    | SQL SELECT * FROM DBO.INCIDENT
+//    |     WHERE UPDATED_AT > '$(vSonTarihMetin)';
+//    | IF not IsNull(FileSize('lib://QVD/Olay.qvd')) THEN
+//    |   Concatenate([Olay_Ham]) LOAD
+//    |       *
+//    |   FROM [lib://QVD/Olay.qvd] (qvd)
+//    |   WHERE NOT Exists([OlayNo]);
+//    | END IF
+//    | Inner Join([Olay_Ham]) LOAD
+//    |     [OlayNo];
+//    | SQL SELECT INCIDENT_ID FROM DBO.INCIDENT;
+//    | STORE [Olay_Ham] INTO [lib://QVD/Olay.qvd] (qvd);
 TRACE ##QSD olay BASLA;
 SET vLinDugum = olay;
 LET vLinSablon = 'lib://QVD/Olay.qvd';
@@ -51,6 +88,12 @@ SET vLinSablon = ;
 TRACE ##QSD olay BITTI;
 
 // ── [3] LoadQvd: Jira_Takim
+//    Ham karşılığı:
+//    | [Jira_Takim]:
+//    | NoConcatenate LOAD
+//    |     TeamId,
+//    |     TeamName
+//    | FROM [lib://QVD/Jira_Team.qvd] (qvd);
 TRACE ##QSD jt BASLA;
 SET vLinDugum = jt;
 LET vLinSablon = 'lib://QVD/Jira_Team.qvd';
@@ -63,6 +106,15 @@ TRACE ##QSD jt BITTI;
 
 // ── [4] LoadFolder: TFS_Takim
 //    Her proje koleksiyonu ayrı QVD
+//    Ham karşılığı:
+//    | FOR EACH _tmp_dosya IN FileList('lib://QVD/TFS_Area/*.qvd')
+//    |   [TFS_Takim]:
+//    |   NoConcatenate LOAD
+//    |       AreaPath,
+//    |       AreaName,
+//    |       FileBaseName() as KaynakDosya
+//    |   FROM [$(_tmp_dosya)] (qvd);
+//    | NEXT
 TRACE ##QSD tt BASLA;
 SET vLinDugum = tt;
 LET vLinSablon = 'lib://QVD/TFS_Area/*.qvd';
@@ -77,6 +129,12 @@ TRACE ##QSD tt BITTI;
 
 // ── [5] LoadMap: TakimMap
 //    Steward onaylı eşleme
+//    Ham karşılığı:
+//    | [TakimMap]:
+//    | MAPPING LOAD
+//    |     Kaynak & '|' & KaynakTakimId as Anahtar,
+//    |     TakimKodu
+//    | FROM [lib://Meta/Takim_Esleme.qvd] (qvd);
 TRACE ##QSD tmap BASLA;
 SET vLinDugum = tmap;
 LET vLinSablon = 'lib://Meta/Takim_Esleme.qvd';
@@ -90,6 +148,22 @@ TRACE ##QSD tmap BITTI;
 
 // ── [6] ConformedDimension: Takim
 //    Ortak takım boyutu
+//    Ham karşılığı:
+//    | [Takim]:
+//    | NoConcatenate LOAD DISTINCT
+//    |     'Jira' as TakimKaynak,
+//    |     TeamId as TakimKaynakId,
+//    |     TeamName as TakimKaynakAdi,
+//    |     'Jira|' & TeamId as TakimKey,
+//    |     ApplyMap('TakimMap', 'Jira|' & TeamId, 'ESLESMEDI') as TakimKodu
+//    | RESIDENT [Jira_Takim];
+//    | Concatenate([Takim]) LOAD DISTINCT
+//    |     'TFS' as TakimKaynak,
+//    |     AreaPath as TakimKaynakId,
+//    |     AreaName as TakimKaynakAdi,
+//    |     'TFS|' & AreaPath as TakimKey,
+//    |     ApplyMap('TakimMap', 'TFS|' & AreaPath, 'ESLESMEDI') as TakimKodu
+//    | RESIDENT [TFS_Takim];
 TRACE ##QSD takim BASLA;
 SET vLinDugum = takim;
 // kaynak: Jira_Takim (Jira)
@@ -113,6 +187,13 @@ CALL DropTable('Jira_Takim');   // otomatik: ara tablo
 CALL DropTable('TFS_Takim');   // otomatik: ara tablo
 
 // ── [7] LoadQvd: SLA
+//    Ham karşılığı:
+//    | [SLA]:
+//    | NoConcatenate LOAD
+//    |     SLA_Baslangic,
+//    |     SLA_Bitis,
+//    |     HedefSaat
+//    | FROM [lib://QVD/SLA_Donem.qvd] (qvd);
 TRACE ##QSD sla BASLA;
 SET vLinDugum = sla;
 LET vLinSablon = 'lib://QVD/SLA_Donem.qvd';
@@ -126,6 +207,13 @@ TRACE ##QSD sla BITTI;
 
 // ── [8] Resident: Olay
 //    Takım anahtarı + sadece tanımlı takımların olayları (Exists)
+//    Ham karşılığı:
+//    | [Olay]:
+//    | NoConcatenate LOAD
+//    |     *,
+//    |     Kaynak & '|' & KaynakTakimId as TakimKey
+//    | RESIDENT [Olay_Ham]
+//    | WHERE Exists(TakimKey, Kaynak & '|' & KaynakTakimId);
 TRACE ##QSD filt BASLA;
 SET vLinDugum = filt;
 SET vF =
@@ -137,6 +225,14 @@ TRACE ##QSD filt BITTI;
 CALL DropTable('Olay_Ham');   // otomatik: ara tablo
 
 // ── [9] LoadFile: Butce_Genis
+//    Ham karşılığı:
+//    | [Butce_Genis]:
+//    | NoConcatenate LOAD
+//    |     TakimKodu,
+//    |     Ocak,
+//    |     Subat,
+//    |     Mart
+//    | FROM [lib://Dosyalar/Butce.xlsx] (ooxml, embedded labels, table is [Butce]);
 TRACE ##QSD bg BASLA;
 SET vLinDugum = bg;
 LET vLinSablon = 'lib://Dosyalar/Butce.xlsx';
@@ -151,6 +247,10 @@ SET vLinSablon = ;
 TRACE ##QSD bg BITTI;
 
 // ── [10] CommentField: Olay
+//    Ham karşılığı:
+//    | COMMENT FIELD OlayNo WITH 'label=Olay no; role=key';
+//    | COMMENT FIELD CozumSuresiSaat WITH 'label=Çözüm süresi (saat); syn=çözüm süresi,süre; role=measure; agg=avg';
+//    | COMMENT FIELD AcilisTarihi WITH 'label=Açılış tarihi; role=date';
 TRACE ##QSD cmt BASLA;
 SET vLinDugum = cmt;
 CALL _Basla('Olay');
@@ -161,6 +261,12 @@ CALL _Bitir('Comment', 'Olay', '3 alan');
 TRACE ##QSD cmt BITTI;
 
 // ── [11] IntervalMatch: SLA_Kopru
+//    Ham karşılığı:
+//    | [SLA_Kopru]:
+//    | IntervalMatch(AcilisTarihi) LOAD
+//    |     SLA_Baslangic,
+//    |     SLA_Bitis
+//    | RESIDENT [SLA];
 TRACE ##QSD im BASLA;
 SET vLinDugum = im;
 SET vIM = AcilisTarihi;
@@ -169,6 +275,14 @@ CALL IntervalMatch('SLA_Kopru', 'SLA');
 TRACE ##QSD im BITTI;
 
 // ── [12] Crosstable: Butce
+//    Ham karşılığı:
+//    | [Butce]:
+//    | CROSSTABLE([ButceAy], [ButceTutar], 1) LOAD
+//    |     TakimKodu,
+//    |     Ocak,
+//    |     Subat,
+//    |     Mart
+//    | RESIDENT [Butce_Genis];
 TRACE ##QSD ct BASLA;
 SET vLinDugum = ct;
 SET vF =
@@ -182,6 +296,10 @@ CALL DropTable('Butce_Genis');   // otomatik: ara tablo
 
 // ── [13] Join: SLA
 //    Köprüyü SLA tablosuna kat
+//    Ham karşılığı:
+//    | Left Join([SLA]) LOAD
+//    |     *
+//    | RESIDENT [SLA_Kopru];
 TRACE ##QSD slaj BASLA;
 SET vLinDugum = slaj;
 CALL JoinTo('SLA', 'SLA_Kopru', 'Left', 'SLA_Baslangic,SLA_Bitis');
@@ -189,6 +307,34 @@ TRACE ##QSD slaj BITTI;
 CALL DropTable('SLA_Kopru');   // otomatik: ara tablo
 
 // ── [14] MasterCalendar: Takvim
+//    Ham karşılığı:
+//    | [_tmp_minmax]:
+//    | LOAD
+//    |     Min([AcilisTarihi]) as _tmp_mn,
+//    |     Max([AcilisTarihi]) as _tmp_mx
+//    | RESIDENT [Olay];
+//    | LET vMin = Num(Floor(Peek('_tmp_mn', 0, '_tmp_minmax')), '0', '.', '');
+//    | LET vMax = Num(Floor(Peek('_tmp_mx', 0, '_tmp_minmax')), '0', '.', '');
+//    | DROP TABLE [_tmp_minmax];
+//    | IF not (Len('$(vMin)') = 0) THEN
+//    |   [Takvim]:
+//    |   NoConcatenate LOAD
+//    |       *;
+//    |   LOAD
+//    |       *,
+//    |       Year([AcilisTarihi]) as Yil,
+//    |       'Ç' & Ceil(Month([AcilisTarihi]) / 3) as Ceyrek,
+//    |       Month([AcilisTarihi]) as Ay,
+//    |       Date(MonthStart([AcilisTarihi]), 'YYYY-MM') as YilAy,
+//    |       Week([AcilisTarihi]) as Hafta,
+//    |       Day([AcilisTarihi]) as Gun,
+//    |       WeekDay([AcilisTarihi]) as HaftaGunu,
+//    |       If(WeekDay([AcilisTarihi]) < 5, 1, 0) as IsGunuMu;
+//    |   LOAD
+//    |       Date($(vMin) + IterNo() - 1) as [AcilisTarihi]
+//    |   AutoGenerate 1
+//    |   While $(vMin) + IterNo() - 1 <= $(vMax);
+//    | END IF
 TRACE ##QSD cal BASLA;
 SET vLinDugum = cal;
 SET vF =
@@ -204,6 +350,14 @@ CALL MasterCalendar('Takvim', 'Olay', 'AcilisTarihi');
 TRACE ##QSD cal BITTI;
 
 // ── [15] Resident: TakimOzet
+//    Ham karşılığı:
+//    | [TakimOzet]:
+//    | NoConcatenate LOAD
+//    |     TakimKey,
+//    |     Count(OlayNo) as OlaySayisi,
+//    |     Avg(CozumSuresiSaat) as OrtCozumSaat
+//    | RESIDENT [Olay]
+//    | GROUP BY TakimKey;
 TRACE ##QSD agg BASLA;
 SET vLinDugum = agg;
 SET vSon = GROUP BY TakimKey;
@@ -216,6 +370,14 @@ TRACE ##QSD agg BITTI;
 
 // ── [16] ApplyDictionary
 //    Script sonunda çalışır
+//    Ham karşılığı:
+//    | [_tmp_sozluk_1]:
+//    | MAPPING LOAD
+//    |     AlanAdi,
+//    |     Yorum
+//    | FROM [lib://Meta/Sozluk.qvd] (qvd)
+//    | WHERE App = 'OlayYonetimi';
+//    | COMMENT FIELDS USING [_tmp_sozluk_1];
 TRACE ##QSD dict BASLA;
 SET vLinDugum = dict;
 LET vLinSablon = 'lib://Meta/Sozluk.qvd';

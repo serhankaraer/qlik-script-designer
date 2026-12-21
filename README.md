@@ -638,6 +638,12 @@ Serhan'ın kararı: WHERE/WHILE ve Distinct, Order By, Group By, RowWindow, Limi
   - `$(…)` içeren deyimdeki hata ⚠ uyarı olarak gösterilir, gönderimi/önizlemeyi durdurmaz (değişkenin değeri denetimde bilinmez).
 - Variable bileşeninde değişken adı kutusu daralıyordu (LET/SET seçimi tüm genişliği alıyordu); düzeltildi.
 
+### v1.8.2: Okunabilir script (2026-12-21)
+
+- Qlik'e gönderilen tasarımcı script'inde her adımın başlığının altına o adımın **ham Qlik karşılığı** yorum olarak yazılır (`//    Ham karşılığı:` ve `//    | …` satırları). Kütüphane rutinleri (`CALL LoadQvd …`) okuyan için açılmış olur; lineage, canlı izleme ve join koruması aynen çalışmaya devam eder. Join koruması ve bellek ölçümü yorumda gösterilmez. Kapatmak için Akış ayarları > "Her adımın ham Qlik script karşılığını yorum olarak yaz". Önizlemede ve ".qvs indir" ham script'inde yazılmaz.
+- Ham script açıcısı: `A and B` / `A or B` koşulları bir taraf belliyse çözülür; açılmamış `$(…)` içeren koşullar artık yanlışlıkla çözülmez; içi boş kalan IF blokları atılır.
+- QMC'de reload görevi yalnız Qlik ajanı üzerinden oluşturulur; `ajan.mod: kapali` iken Çalıştır yalnız doğrudan Engine reload yapar (görev açılmaz). Kurulum: agent/ bölümü ve kurulum rehberi.
+
 ## Geliştirme
 
 ```bash
