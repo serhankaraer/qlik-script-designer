@@ -16,7 +16,7 @@
         "y": -160
       },
       "data": {
-        "text": "SET DateFormat='DD.MM.YYYY';\nSET DecimalSep=',';\nSET ThousandSep='.';"
+        "degiskenler": []
       }
     },
     {
@@ -27,9 +27,13 @@
         "y": -160
       },
       "data": {
-        "name": "vOrtam",
-        "mode": "SET",
-        "value": "PROD"
+        "degiskenler": [
+          {
+            "name": "vOrtam",
+            "mode": "SET",
+            "value": "PROD"
+          }
+        ]
       }
     },
     {

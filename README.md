@@ -705,6 +705,18 @@ TFS entegrasyonuna kadar akışlar Qlik sunucusundaki ajan üzerinden saklanır.
 - İmleç bir metin kutusundayken Ctrl+Z o kutunun kendi geri almasıdır. Akış adı, Qlik uygulama bağı ve veri modeli ekranındaki konumlar geri alınmaz.
 - Otomatik aktarım açıksa geri alınan hal de değişiklik sayılır ve Qlik'e yazılır.
 
+### v1.13: Settings değişkenleri liste olarak, varsayılanlar katmanlı (2026-12-22)
+
+- **Settings bileşeni** artık metin kutusu değil, Variable gibi satır satır değişken listesidir: ad, SET/LET, değer. Varsayılan değişken değiştirilebilir (`değişti`), bu akışta yazılmaz yapılabilir (✕), ↺ ile varsayılana döner; yeni değişken eklenebilir.
+- **Varsayılanlar `/admin` > Genel ayarlar > "Settings bileşeni: varsayılan değişkenler"** tablosundan yönetilir. Önce katman seçilir: genel → rol ve AD grubu → uygulama → kullanıcı. Boş bırakılan özellik üst katmandan devralınır. Uygulama katmanı, akış o uygulamaya bağlıysa ya da gönderilirken geçerlidir.
+- **Durum:** `serbest` (kullanıcı değiştirebilir), `kilitli` (akıştaki değer kullanılmaz; aynı ad Variable bileşeninde hata verir), `kapali` (varsayılan olarak yazılmaz). Kilit sunucuda uygulanır. CustomScript, Include ve VariablesFromTable içindeki SET'ler bu denetimin dışındadır; Settings bileşeni olmayan akışa değer yazılmaz.
+- **Akışta yalnız fark saklanır** (`degiskenler`). Dokunulmamış değişken her gönderimde güncel varsayılanı alır; yönetici varsayılanı değiştirirse mevcut akışlara sonraki gönderimde yansır. Kullanıcı katmanı kullanılırsa aynı akış farklı kullanıcıda farklı değer üretebilir.
+- Birden çok rol ya da grupta değer ilk tanımlayandan, durum en serbest olandan gelir.
+- `yetki.json`: `ayarlar.<katman>.bilesen.settings`, ör. `{ "DateFormat": { "value": "'YYYY-MM-DD'", "durum": "kilitli" } }`.
+- Eski akışlardaki ayar metni açılırken listeye çevrilir; metinde olmayan varsayılanlar "yazılmaz" sayılır, yani satırlar aynı kalır.
+- Akışta birden çok Settings varsa uyarı verilir.
+- Lineage.qvs değişmedi (sürüm 16).
+
 ## Geliştirme
 
 ```bash
