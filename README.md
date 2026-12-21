@@ -164,7 +164,7 @@ Akış tarayıcıda otomatik kaydedilir. **Akışı indir (JSON)** ve **Akış y
 | Transform | `CALL Transform('Yeni', 'Giris')` | RESIDENT ile yeni tablo; `*` giriş alanlarının hepsi |
 | JoinTo | `CALL JoinTo('Hedef', 'Kaynak', 'Left', 'Anahtar')` | Gerçek anahtar = ortak alanlar |
 | ConcatTo | `CALL ConcatTo('Hedef', 'Kaynak')` | |
-| RenameField | `CALL RenameField('Tablo', 'Eski', 'Yeni')` | Qlik'te tüm tablolarda geçerlidir (uyarı verilir) |
+| RenameField | `CALL RenameField('Tablo', 'Eski', 'Yeni')` | Tablo gerekmez, tüm tablolarda geçerlidir; var olan bir ada çevirmek hatadır |
 | DropFields | `CALL DropFields('Tablo')` | |
 | StoreQvd | `CALL StoreQvd('Tablo', 'lib://…/x.qvd')` | App'ler arası lineage zincirinin halkası |
 | Özel script | `_Basla` … script … `_Bitir` | Çıkış tablosu ve alanları beyan edilir |
@@ -683,6 +683,19 @@ TFS entegrasyonuna kadar akışlar Qlik sunucusundaki ajan üzerinden saklanır.
 - Tasarımcı API'si: `/api/akislar` (GET, POST), `/api/akislar/:id` (GET, PUT, DELETE), `/api/akislar/cop`, `/api/akislar/:id/geri-al`. Depo `server/src/akis/akis-deposu.ts` içindeki `AkisDeposu` arayüzünün arkasındadır; TFS aynı arayüzle eklenir.
 - Eski sürümü ekrandan geri yükleme yoktur; dosya `.surumler` klasöründedir.
 - Lineage.qvs değişmedi (sürüm 16).
+
+### v1.11: Ok çizmeden tablo seçme (2026-12-22)
+
+- **Ok isteğe bağlı.** Girişteki veriyi okumayan, yalnızca tablo adı isteyen ya da tüm modelde geçerli 15 bileşende ok çizmek gerekmez, tablo listeden seçilir:
+  - Tablo gerekmez (isteğe bağlı seçim yalnızca sırayı belirler): RenameField, RenameFieldsByMap, CommentField, TagField, UntagField, Derive.
+  - Bir tablo: RenameTable, CommentTable, StoreQvd, StoreFile, VariablesFromTable, DataQualityCheck.
+  - Bir ya da birden çok tablo: DropFields (ya da "Tüm tablolardan sil"), DropTable, LoosenTable.
+- **Çalışma sırası.** Seçim, tabloyu en son üreten ya da değiştiren adımdan bu bileşene kesik çizgi olarak görünür ve ok gibi sırayı belirler. Aynı tabloyu seçen adımlar kendi aralarında tuvaldeki yerine göre sıralanır. Tablonun ara bir hâli gerekiyorsa o adımdan ok çizin; çizilen ok seçimin yerini alır. Tablo da ok da yoksa (RenameField vb.) sırayı bileşenin tuvaldeki yeri belirler; alan o ana kadar yüklenmemişse hata verilir.
+- Kesik çizgi akış JSON'una yazılmaz, seçimden hesaplanır (`core/tabloSecimi.ts`); veri: `tablolar` (satır satır), DropFields'ta `tumTablolar`. İkisi de yönetici kuralıyla kilitlenebilen parametrelerdir. Tablonun adı değişince seçim de değişir.
+- "Modelde kalsın" ok çizilmemiş bileşende görünmez; tabloyu üreten bileşendeki ayar geçerlidir.
+- **RenameField düzeltmeleri.** Alan başka tablolarda da varsa yeni ad orada da şemaya, veri modeline ve kolon lineage'a yansır. Modelde zaten olan bir ada çevirmek artık hatadır (Qlik iki alanı aynı ada getirmez).
+- Bir tablo okla bağlı olmayan bir adımda değişirse (ör. RenameField), aynı tablodan daha önce çekilmiş oklar o adımdan sonra güncel alanları görür. Önizleme de bu adımları kapsama alır.
+- Lineage.qvs değişmedi (sürüm 16). Gerçek Qlik'te denenmedi.
 
 ## Geliştirme
 
