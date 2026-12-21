@@ -17,6 +17,7 @@ IF '$(vLinKutuphaneSurum)' <> '16' THEN
   TRACE ##LIN UYARI: lib://Meta/Lineage.qvs eski sürüm ($(vLinKutuphaneSurum)), tasarımcı 16 bekliyor. Dosyayı tasarımcıdaki Lineage.qvs ile güncelleyin.;
 END IF
 
+///$tab Hazırlık
 // ── [1] Settings
 SET DateFormat='DD.MM.YYYY';
 SET DecimalSep=',';
@@ -27,7 +28,7 @@ TRACE ##QSD env BASLA;
 SET vLinDugum = env;
 SET vOrtam = PROD;
 TRACE ##QSD env BITTI;
-
+///$tab Olay
 // ── [3] IfElse
 //    Üretimde tam veri
 IF '$(vOrtam)' = 'PROD' THEN
@@ -63,7 +64,7 @@ ELSE
   TRACE ##QSD olayT BITTI;
 
 END IF
-
+///$tab Cagri
 // ── [7] ForEach
 LET _qsd_tur_loop = 0;
 LET _qsd_turDis_loop = '$(vLinTur)';
@@ -86,7 +87,7 @@ FOR EACH vDosya IN FileList('lib://QVD/Aylik/Cagri_*.qvd')
 
 NEXT vDosya
 LET vLinTur = '$(_qsd_turDis_loop)';
-
+///$tab KanalHedef
 // ── [9] ErrorMode
 //    Hedef dosyası yoksa reload devam eder
 LET vLinTry1 = Alt($(ScriptErrorCount), 0);
@@ -107,7 +108,7 @@ SET ErrorMode = 1;
 IF Alt($(ScriptErrorCount), 0) > $(vLinTry1) THEN
     TRACE ##HATA Hedef dosyası okunamadı: $(ScriptErrorDetails);
 END IF
-
+///$tab Cagri (2)
 // ── [11] DataQualityCheck: Cagri
 TRACE ##QSD dq BASLA;
 SET vLinDugum = dq;
@@ -115,7 +116,7 @@ CALL DQ('Cagri', 'satir', '', '>=', '1', 'durdur');
 CALL DQ('Cagri', 'null', 'MusteriNo', '<=', '0.05', 'durdur');
 CALL DQ('Cagri', 'tekil', 'CagriNo', '=', '0', 'durdur');
 TRACE ##QSD dq BITTI;
-
+///$tab Link
 // ── [12] LinkTable: Link
 TRACE ##QSD link BASLA;
 SET vLinDugum = link;
@@ -130,7 +131,7 @@ SET vLK =
     MusteriNo & '|' & Tarih;
 CALL LinkAdd('Link', 'Cagri', 'LinkKey');
 TRACE ##QSD link BITTI;
-
+///$tab Kanal
 // ── [13] LoadInline: Kanal
 TRACE ##QSD kanal BASLA;
 SET vLinDugum = kanal;
@@ -148,7 +149,7 @@ SET vOn = ;
 SET vSon = ;
 CALL _Bitir('LoadInline', 'Kanal', 'inline');
 TRACE ##QSD kanal BITTI;
-
+///$tab Link (2)
 // ── [14] StoreFile: Link
 TRACE ##QSD csv BASLA;
 SET vLinDugum = csv;
@@ -157,7 +158,7 @@ SET vFmt = txt, delimiter is ';';
 CALL StoreAs('Link', 'lib://Cikti/Link.csv');
 SET vLinSablon = ;
 TRACE ##QSD csv BITTI;
-
+///$tab Kapanış
 // ── Kapanış: Lineage ve model fotoğrafı QVD olarak yazılır
 CALL LineageKapat;
 
@@ -233,12 +234,13 @@ DROP TABLE [_KolonLineage];
 // =====================================================================
 // // Çağrı ve olay (akış kontrolü örneği) (2026-12-14)
 //
+///$tab Ham · Hazırlık
 // SET DateFormat='DD.MM.YYYY';
 // SET DecimalSep=',';
 // SET ThousandSep='.';
 //
 // SET vOrtam = PROD;
-//
+///$tab Ham · Olay
 // // Üretimde tam veri
 // IF '$(vOrtam)' = 'PROD' THEN
 //   [Olay]:
@@ -260,7 +262,7 @@ DROP TABLE [_KolonLineage];
 //   WHERE Acilis >= Today() - 30;
 //
 // END IF
-//
+///$tab Ham · Cagri
 // FOR EACH vDosya IN FileList('lib://QVD/Aylik/Cagri_*.qvd')
 //   [Cagri]:
 //   NoConcatenate LOAD
@@ -272,7 +274,7 @@ DROP TABLE [_KolonLineage];
 //   FROM [$(vDosya)] (qvd);
 //
 // NEXT vDosya
-//
+///$tab Ham · KanalHedef
 // // Hedef dosyası yoksa reload devam eder
 // LET vTry1 = Alt($(ScriptErrorCount), 0);
 // SET ErrorMode = 0;
@@ -286,7 +288,7 @@ DROP TABLE [_KolonLineage];
 // IF Alt($(ScriptErrorCount), 0) > $(vTry1) THEN
 //     TRACE ##HATA Hedef dosyası okunamadı: $(ScriptErrorDetails);
 // END IF
-//
+///$tab Ham · Cagri (2)
 // LET vDQ = 0;
 // LET vDQ = Alt(NoOfRows('Cagri'), 0);
 // LET vDQok = If($(vDQ) >= 1, 1, 0);
@@ -324,7 +326,7 @@ DROP TABLE [_KolonLineage];
 //       1 as _tmp_x
 //   FROM [lib://DQ_KONTROL_BASARISIZ/Cagri.qvd] (qvd);
 // END IF
-//
+///$tab Ham · Link
 // // fact: Olay
 // [Link]:
 // NoConcatenate LOAD DISTINCT
@@ -354,7 +356,7 @@ DROP TABLE [_KolonLineage];
 // DROP TABLE [Cagri];
 // RENAME TABLE [_tmp_fact] TO [Cagri];
 // DROP FIELDS MusteriNo, Tarih FROM [Cagri];
-//
+///$tab Ham · Kanal
 // [Kanal]: NoConcatenate   LOAD  *
 // INLINE [
 // Kanal, KanalAdi
@@ -362,5 +364,5 @@ DROP TABLE [_KolonLineage];
 // W, Web
 // M, Mobil
 // ];
-//
+///$tab Ham · Link (2)
 // STORE [Link] INTO [lib://Cikti/Link.csv] (txt, delimiter is ';');

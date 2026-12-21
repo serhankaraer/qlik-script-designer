@@ -17,13 +17,14 @@ IF '$(vLinKutuphaneSurum)' <> '16' THEN
   TRACE ##LIN UYARI: lib://Meta/Lineage.qvs eski sürüm ($(vLinKutuphaneSurum)), tasarımcı 16 bekliyor. Dosyayı tasarımcıdaki Lineage.qvs ile güncelleyin.;
 END IF
 
+///$tab Hazırlık
 // ── [1] Variable
 //    Analiz başlangıç tarihi
 TRACE ##QSD var BASLA;
 SET vLinDugum = var;
 LET vYukleBaslangic = MakeDate(2025, 1, 1);
 TRACE ##QSD var BITTI;
-
+///$tab Olay
 // ── [2] IncrementalLoad: Olay_Ham
 //    Sadece yeni/değişen olaylar; silinenler anahtar SQL ile düşer
 TRACE ##QSD olay BASLA;
@@ -49,7 +50,7 @@ SET vSQLKeys =
 CALL IncrementalLoad('Olay_Ham', 'lib://QVD/Olay.qvd', 'OlayNo', 'upsertDelete', 'ITSM.DBO.INCIDENT');
 SET vLinSablon = ;
 TRACE ##QSD olay BITTI;
-
+///$tab Takim
 // ── [3] LoadQvd: Jira_Takim
 TRACE ##QSD jt BASLA;
 SET vLinDugum = jt;
@@ -111,7 +112,7 @@ CALL ConformedAdd('Takim', 'TFS_Takim');
 TRACE ##QSD takim BITTI;
 CALL DropTable('Jira_Takim');   // otomatik: ara tablo
 CALL DropTable('TFS_Takim');   // otomatik: ara tablo
-
+///$tab SLA
 // ── [7] LoadQvd: SLA
 TRACE ##QSD sla BASLA;
 SET vLinDugum = sla;
@@ -123,7 +124,7 @@ SET vF =
 CALL LoadQvd('SLA', 'lib://QVD/SLA_Donem.qvd');
 SET vLinSablon = ;
 TRACE ##QSD sla BITTI;
-
+///$tab Olay (2)
 // ── [8] Resident: Olay
 //    Takım anahtarı + sadece tanımlı takımların olayları (Exists)
 TRACE ##QSD filt BASLA;
@@ -135,7 +136,7 @@ SET vW = WHERE Exists(TakimKey, Kaynak & '|' & KaynakTakimId);
 CALL Transform('Olay', 'Olay_Ham');
 TRACE ##QSD filt BITTI;
 CALL DropTable('Olay_Ham');   // otomatik: ara tablo
-
+///$tab Butce
 // ── [9] LoadFile: Butce_Genis
 TRACE ##QSD bg BASLA;
 SET vLinDugum = bg;
@@ -149,7 +150,7 @@ SET vFmt = ooxml, embedded labels, table is [Butce];
 CALL LoadFile('Butce_Genis', 'lib://Dosyalar/Butce.xlsx');
 SET vLinSablon = ;
 TRACE ##QSD bg BITTI;
-
+///$tab Olay (3)
 // ── [10] CommentField: Olay
 TRACE ##QSD cmt BASLA;
 SET vLinDugum = cmt;
@@ -159,7 +160,7 @@ COMMENT FIELD CozumSuresiSaat WITH 'label=Çözüm süresi (saat); syn=çözüm 
 COMMENT FIELD AcilisTarihi WITH 'label=Açılış tarihi; role=date';
 CALL _Bitir('Comment', 'Olay', '3 alan');
 TRACE ##QSD cmt BITTI;
-
+///$tab SLA (2)
 // ── [11] IntervalMatch: SLA_Kopru
 TRACE ##QSD im BASLA;
 SET vLinDugum = im;
@@ -167,7 +168,7 @@ SET vIM = AcilisTarihi;
 SET vF = SLA_Baslangic, SLA_Bitis;
 CALL IntervalMatch('SLA_Kopru', 'SLA');
 TRACE ##QSD im BITTI;
-
+///$tab Butce (2)
 // ── [12] Crosstable: Butce
 TRACE ##QSD ct BASLA;
 SET vLinDugum = ct;
@@ -179,7 +180,7 @@ SET vF =
 CALL Crosstable('Butce', 'Butce_Genis', 'ButceAy', 'ButceTutar', 1);
 TRACE ##QSD ct BITTI;
 CALL DropTable('Butce_Genis');   // otomatik: ara tablo
-
+///$tab SLA (3)
 // ── [13] Join: SLA
 //    Köprüyü SLA tablosuna kat
 TRACE ##QSD slaj BASLA;
@@ -187,7 +188,7 @@ SET vLinDugum = slaj;
 CALL JoinTo('SLA', 'SLA_Kopru', 'Left', 'SLA_Baslangic,SLA_Bitis');
 TRACE ##QSD slaj BITTI;
 CALL DropTable('SLA_Kopru');   // otomatik: ara tablo
-
+///$tab Takvim
 // ── [14] MasterCalendar: Takvim
 TRACE ##QSD cal BASLA;
 SET vLinDugum = cal;
@@ -202,7 +203,7 @@ SET vF =
     If(WeekDay([AcilisTarihi]) < 5, 1, 0) as IsGunuMu;
 CALL MasterCalendar('Takvim', 'Olay', 'AcilisTarihi');
 TRACE ##QSD cal BITTI;
-
+///$tab TakimOzet
 // ── [15] Resident: TakimOzet
 TRACE ##QSD agg BASLA;
 SET vLinDugum = agg;
@@ -226,7 +227,7 @@ SET vW = WHERE App = 'OlayYonetimi';
 CALL ApplyDictionary('lib://Meta/Sozluk.qvd', '_qsd_sozluk_1', '');
 SET vLinSablon = ;
 TRACE ##QSD dict BITTI;
-
+///$tab Kapanış
 // ── Kapanış: Lineage ve model fotoğrafı QVD olarak yazılır
 CALL LineageKapat;
 
@@ -330,9 +331,10 @@ DROP TABLE [_KolonLineage];
 // =====================================================================
 // // Olay yönetimi (gelişmiş örnek) (2026-12-14)
 //
+///$tab Ham · Hazırlık
 // // Analiz başlangıç tarihi
 // LET vYukleBaslangic = MakeDate(2025, 1, 1);
-//
+///$tab Ham · Olay
 // // Sadece yeni/değişen olaylar; silinenler anahtar SQL ile düşer
 // LIB CONNECT TO 'ITSM';
 // IF not IsNull(FileSize('lib://QVD/Olay.qvd')) THEN
@@ -368,7 +370,7 @@ DROP TABLE [_KolonLineage];
 //     [OlayNo];
 // SQL SELECT INCIDENT_ID FROM DBO.INCIDENT;
 // STORE [Olay_Ham] INTO [lib://QVD/Olay.qvd] (qvd);
-//
+///$tab Ham · Takim
 // [Jira_Takim]:
 // NoConcatenate LOAD
 //     TeamId,
@@ -412,14 +414,14 @@ DROP TABLE [_KolonLineage];
 // RESIDENT [TFS_Takim];
 // DROP TABLE [Jira_Takim];
 // DROP TABLE [TFS_Takim];
-//
+///$tab Ham · SLA
 // [SLA]:
 // NoConcatenate LOAD
 //     SLA_Baslangic,
 //     SLA_Bitis,
 //     HedefSaat
 // FROM [lib://QVD/SLA_Donem.qvd] (qvd);
-//
+///$tab Ham · Olay (2)
 // // Takım anahtarı + sadece tanımlı takımların olayları (Exists)
 // [Olay]:
 // NoConcatenate LOAD
@@ -428,7 +430,7 @@ DROP TABLE [_KolonLineage];
 // RESIDENT [Olay_Ham]
 // WHERE Exists(TakimKey, Kaynak & '|' & KaynakTakimId);
 // DROP TABLE [Olay_Ham];
-//
+///$tab Ham · Butce
 // [Butce_Genis]:
 // NoConcatenate LOAD
 //     TakimKodu,
@@ -436,17 +438,17 @@ DROP TABLE [_KolonLineage];
 //     Subat,
 //     Mart
 // FROM [lib://Dosyalar/Butce.xlsx] (ooxml, embedded labels, table is [Butce]);
-//
+///$tab Ham · Olay (3)
 // COMMENT FIELD OlayNo WITH 'label=Olay no; role=key';
 // COMMENT FIELD CozumSuresiSaat WITH 'label=Çözüm süresi (saat); syn=çözüm süresi,süre; role=measure; agg=avg';
 // COMMENT FIELD AcilisTarihi WITH 'label=Açılış tarihi; role=date';
-//
+///$tab Ham · SLA (2)
 // [SLA_Kopru]:
 // IntervalMatch(AcilisTarihi) LOAD
 //     SLA_Baslangic,
 //     SLA_Bitis
 // RESIDENT [SLA];
-//
+///$tab Ham · Butce (2)
 // [Butce]:
 // CROSSTABLE([ButceAy], [ButceTutar], 1) LOAD
 //     TakimKodu,
@@ -455,13 +457,13 @@ DROP TABLE [_KolonLineage];
 //     Mart
 // RESIDENT [Butce_Genis];
 // DROP TABLE [Butce_Genis];
-//
+///$tab Ham · SLA (3)
 // // Köprüyü SLA tablosuna kat
 // Left Join([SLA]) LOAD
 //     *
 // RESIDENT [SLA_Kopru];
 // DROP TABLE [SLA_Kopru];
-//
+///$tab Ham · Takvim
 // [_tmp_minmax]:
 // LOAD
 //     Min([AcilisTarihi]) as _tmp_mn,
@@ -489,7 +491,7 @@ DROP TABLE [_KolonLineage];
 //   AutoGenerate 1
 //   While $(vMin) + IterNo() - 1 <= $(vMax);
 // END IF
-//
+///$tab Ham · TakimOzet
 // [TakimOzet]:
 // NoConcatenate LOAD
 //     TakimKey,

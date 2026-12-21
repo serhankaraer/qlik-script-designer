@@ -658,6 +658,14 @@ Serhan'ın kararı: WHERE/WHILE ve Distinct, Order By, Group By, RowWindow, Limi
 
 - "Üretilen script" araç çubuğunda açılır kutu: **Lineage üzerinden** (varsayılan, Qlik'e gönderilen tasarımcı script'i) ya da **Ham script**. Görünüm, Kopyala ve ".qvs indir" bu tek seçime göre çalışır (ham seçiliyken dosya `<ad>_ham.qvs`). Seçim tarayıcıda hatırlanır. Eski ".qvs indir ▾" menüsü kaldırıldı. Ham görünümde satıra tıklayınca düğüm seçilmez.
 
+### v1.9: Script sekmeleri ve INLINE satır sınırı (2026-12-21)
+
+- **Sekmeler.** Qlik'e gönderilen script tek sekme yerine anlamlı sekmelere bölünür: `Tasarımcı` (ayarlar, kütüphane), gömülü modda `Lineage`, sonra adımlar, en sonda `Kapanış` (lineage kapanışı, tablo rolleri, kolon lineage). Adım sekmesinin adı: adım bir bileşen grubunun (Group) içindeyse grubun adı, değilse adımın beslediği ve modelde kalan ilk tablo (çıkış bağlantıları izlenir; ara tablolar ve mapping'ler hedef tabloya gider). Tablosu olmayan adım (Variable, ApplyDictionary…) bulunduğu sekmede kalır; baştakiler `Hazırlık` sekmesindedir. Sekmeler çalışma sırasını izler, sıra değişmez: akışta iki tablonun adımları iç içe çalışıyorsa sekme de iki kez açılır (`Olay`, `SLA`, `Olay (2)`). Bunu önlemek için tuvalde aynı tablonun adımlarını yan yana koyun ya da Group ile gruplayın.
+- Sekme sınırı yalnızca en dış düzeydeki adımlar arasına konur; IF/döngü/hata modu bloğu ve tek bir adım (ör. uzun INLINE) bölünmez. Sekme yaklaşık `Sekme başına en fazla satır`ı (Akış ayarları, varsayılan 500) aşınca sonraki adım yeni sekmede (`Talep (2)`) başlar; tek başına sınırı aşan adım kendi sekmesine alınır. Kapatmak için Akış ayarları > "Script'i sekmelere böl". Önizlemede bölünmez.
+- Ham script sekmesi de aynı bölünür (`Ham script (okuma için)` açıklama, ardından `Ham · Talep` gibi sekmeler; içleri yorum). Ham .qvs indirmesi de sekmelidir; boş kalan sekmeler yazılmaz.
+- `keepFirstTab` gönderiminde mevcut uygulamanın ilk sekmesi korunur, sonraki tüm sekmeler tasarımcınındır (değişmedi).
+- **INLINE satır sınırı.** LoadInline verisi en fazla 100 satır (başlık hariç); aşan akış hata verir ve Qlik'e gönderilmez. Yönetim > Genel ayarlar > "Bileşen sınırları"ndan değiştirilir; rol, **AD grubu** (yeni katman: `ayarlar.gruplar`, anahtar grup adı), uygulama ve kullanıcı katmanında `"bilesen": { "inlineMaxSatir": N }` ile farklı değer verilebilir. Birden çok rol/grupta en yüksek değer geçerlidir; kullanıcı katmanı en son uygulanır.
+
 ### v1.8.4: Biçimlendirici veri kutularına dokunmaz (2026-12-22)
 
 - LoadInline verisi ile CommentTable, AiInfo ve Group açıklamaları kutudan çıkınca artık biçimlenmez ve denetlenmez (`core/editorMod.ts`). Önceden INLINE verisi bozuluyordu: `15.03.2018` -> `15.03 .2018`, `20GB` -> `20 GB`. Daha önce bozulmuş veri kendiliğinden düzelmez, kutuda elle düzeltilmelidir.
