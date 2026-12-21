@@ -684,6 +684,14 @@ TFS entegrasyonuna kadar akışlar Qlik sunucusundaki ajan üzerinden saklanır.
 - Eski sürümü ekrandan geri yükleme yoktur; dosya `.surumler` klasöründedir.
 - Lineage.qvs değişmedi (sürüm 16).
 
+### v1.11: Tuvalde geri al / ileri al (2026-12-22)
+
+- Tuvalin sol altındaki düğmelerde ↶ geri al, ↷ ileri al. Kısayollar: **Ctrl+Z** geri; **Ctrl+Y** ya da **Ctrl+Shift+Z** ileri (Mac'te Cmd).
+- Kapsam: bileşen ekleme, silme, taşıma, boyutlandırma, bağlama, gruplama, otomatik yerleşim, bileşen parametreleri ve akış ayarları. "Yeni", örnek, dosya ya da sunucudan akış açma da geri alınır; önceki akış adı, Qlik bağı ve sunucu kaydıyla döner.
+- Sürükleme tek adımdır; art arda yazılan metin 0,6 sn durunca tek adım olur. Son 100 adım tutulur, sayfa yenilenince silinir.
+- İmleç bir metin kutusundayken Ctrl+Z o kutunun kendi geri almasıdır. Akış adı, Qlik uygulama bağı ve veri modeli ekranındaki konumlar geri alınmaz.
+- Otomatik aktarım açıksa geri alınan hal de değişiklik sayılır ve Qlik'e yazılır.
+
 ## Geliştirme
 
 ```bash
