@@ -717,6 +717,24 @@ TFS entegrasyonuna kadar akışlar Qlik sunucusundaki ajan üzerinden saklanır.
 - Akışta birden çok Settings varsa uyarı verilir.
 - Lineage.qvs değişmedi (sürüm 16).
 
+### v1.14: Kavramlar, değişiklik takibi ve sürümler (2026-12-22)
+
+Modeldeki bir alan **kavram** olarak sertifikalanır; formülü ya da satır kuralları değişince bunu Tasarımcı fark eder ve onaya sunar. Alt paneldeki **Kavramlar** sekmesi. Akış bir Qlik uygulamasına bağlı olmalıdır.
+
+- **İz:** her model alanı için kaynaktan alana tek formül ve o alanı etkileyen satır kuralları hesaplanır; ara tablolar ve ara adlar yok sayılır. Formül **Kolon lineage** sekmesinde de görünür.
+  - İzi değiştirmeyenler: ara adım ekleme/çıkarma, resident yerine preceding load, ara alan adları, dönüşümün üst QVD katmanına taşınması, fazladan STORE/LOAD, `A*B` yerine `B*A`, outer join.
+  - İzi değiştirenler: formül, kaynak kolon, WHERE, DISTINCT, GROUP BY, limit, concat, inner join ve benzeri satır kuralları.
+  - Left join izi değiştirmez; satır çoğaltıp çoğaltmadığı Tasarımcı'dan başlatılan reload'da ölçülür, çoğaltırsa kavram bozulur.
+- **Durumlar:** `aday` → `sertifikalı`. İz değişirse `onay gerekli`; veri de farklıysa `bozuldu`. Yalnız alan adı değiştiyse yeni ada bağlama önerilir ve sertifika sürer. Değişiklik geri alınırsa sertifika kendiliğinden döner.
+- **Veri karşılaştırması:** sertifikalı akış ile tasarımdaki akış aynı kaynak veriyle oturum uygulamasında çalıştırılır; satır, tekil, boş, toplam, en küçük, en büyük ve metin uzunluğu karşılaştırılır. Uygulamaya ve QVD'lere yazılmaz. Bu ölçüler aynıysa değişiklik nedensiz, tek tıkla (toplu da) onaylanır; diğer durumlarda neden yazılır. Ölçüler aynıyken değerlerin satırlar arasında yer değiştirmiş olması yakalanmaz.
+- **Sürümler:** her onay yeni sürümdür (v1, v2 …): formül, satır kuralları, karşılaştırma, kim, ne zaman, neden ve o anki akışın kopyası saklanır. Eski ve yeni yan yana görünür; her geçiş geçmişe yazılır. Kaldırılan kavramın geçmişi dosyada kalır.
+- **Onaylayanlar:** `/admin` > Genel ayarlar > Kavram sertifikası (`ayarlar.<katman>.kavram`: `surec`, `sahip`, `maxSatir`, `maxSn`). Guided: Qlik ekibi. Self-service (varsayılan): uygulama sahibi ve Qlik ekibi; iki rolü de taşıyan kişi tek onayla tamamlar. Qlik ekibi `Concept_<uygulama kimliği>` kaynağında `publish` kuralıyla belirlenir, kural yoksa yöneticilerdir. `sahip` boşsa uygulamaya gönderme yetkisi olanlar sahiptir.
+- **Uygulamalar arası:** bir uygulamanın yazdığı QVD'yi okuyan diğer uygulamaların kavramları, üst akış gönderilince yeniden değerlendirilir. Zincir yalnız Tasarımcı'dan v1.14 ve sonrasında gönderilmiş akışları bilir.
+- **Engellemez:** kavramın onay beklemesi Qlik'e göndermeyi ve reload'u durdurmaz; gönderim sonucunda durumu değişen kavramlar listelenir.
+- **Saklama:** sunucuda `data/kavramlar/<uygulama kimliği>.json` (yedek klasörünün yanında). Bu klasörü yedekleyin.
+- **Sınırlar:** CustomScript ve CallSub'ın içi ayrıştırılmaz, metni değişirse değişti sayılır; izlenemeyen parçalar ekranda yazılır. QMC'den başlatılan reload'da join ölçülmez. Gerçek Qlik'te denenmedi.
+- Lineage.qvs değişmedi (sürüm 16).
+
 ## Geliştirme
 
 ```bash
@@ -749,6 +767,7 @@ sunucu tarafında doğrulama için aynen kullanılabilir.
 - Join korumasının ve preceding load katmanlarının gerçek Qlik'te denenmesi gerekiyor.
 - Akışların sunucu kaydı Qlik ajanının klasöründedir (v1.10); TFS entegrasyonu sonraki aşamada.
 - Kimlik doğrulama sunucunun önündeki proxy'ye bırakıldı (başlık). Doğrudan erişime kapatın; aksi halde başlık taklit edilebilir.
+- Kavram veri karşılaştırması ve reload'daki join ölçümü gerçek Qlik'te denenmedi (v1.14).
 - v0.3 bileşenlerinden gerçek Qlik'te doğrulanması gerekenler: BUFFER'ın preceding load ile yeri, `FROM_FIELD`
   söz dizimi, `LET $(_qsd_ad) = …` ile değişken oluşturma, DQ'daki bilerek hata, Hierarchy parametre sırası.
 - Node tarafında Lineage QVD + reload log toplayıcısı (alan düzeyi graf) henüz yok.
