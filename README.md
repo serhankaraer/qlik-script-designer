@@ -787,6 +787,8 @@ Kullanıcının yaptığı işlemler Qlik'e **giriş yapan kişinin** kimliğiyl
 
 - **QMC görevi:** başlatmadan önce kullanıcının uygulamadaki yetkisi Qlik'e sorulur; `update` ya da `reload` yoksa, ya da Qlik yetki bildirmezse görev başlamaz. Görevi yine `sa_scheduler` çalıştırır. Başkasının başlattığı görevi durdururken de aynı denetim yapılır.
 - **Ayar** (`qlik.kullaniciYetkisi`): `acik` (varsayılan `true`; `false` eski davranış) ve `dizinler` (AD alan adı QMC'deki User Directory adından farklıysa, ör. `{"SIRKET": "SIRKET_AD"}`).
+- Script'i görme yetkisi olmayana Qlik hata değil boş script döndürür. Tasarımcı bunu fark eder (`SCRIPT_GIZLI`) ve üzerine yazmaz.
+- Bağlantı listesi, klasör gezme ve önizleme için kullanıcının Qlik'te uygulama oluşturma yetkisi olmalıdır (oturum uygulaması açılır).
 - Kullanıcı Qlik kimliğine çevrilemezse işlem hata verir, servis kullanıcısına düşülmez.
 - `files.klasorler` ile doğrudan okunan klasörlerde de kullanıcının bağlantıyı Qlik'te görebildiği denetlenir.
 - Engine ile reload yapan herkesin `lib://Meta` bağlantısına yetkisi olmalıdır (lineage buraya yazılır).

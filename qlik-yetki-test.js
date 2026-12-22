@@ -99,14 +99,14 @@ function engine(kim, app, is) {
   });
 }
 
-function qrs(yol) {
+function qrs(yol, kim) {
   const x = crypto.randomBytes(8).toString('hex');
   const u = new URL(cfg.ajan.qrsUrl.replace(/\/$/, '') + yol);
   u.searchParams.set('xrfkey', x);
   return new Promise((resolve, reject) => {
     const r = https.get(
       u,
-      Object.assign({ headers: { 'X-Qlik-Xrfkey': x, 'X-Qlik-User': cfg.ajan.qrsKullanici || 'UserDirectory=INTERNAL; UserId=sa_repository' }, rejectUnauthorized: a.rejectUnauthorized, timeout: SURE }, tls),
+      Object.assign({ headers: { 'X-Qlik-Xrfkey': x, 'X-Qlik-User': kim ? `UserDirectory=${kim.dizin}; UserId=${kim.ad}` : cfg.ajan.qrsKullanici || 'UserDirectory=INTERNAL; UserId=sa_repository' }, rejectUnauthorized: a.rejectUnauthorized, timeout: SURE }, tls),
       (res) => {
         const p = [];
         res.on('data', (d) => p.push(d));
@@ -133,9 +133,11 @@ const baglantilar = (kim) =>
     return ((await c(s.qReturn.qHandle, 'GetConnections')).qConnections || []).map((x) => x.qName);
   });
 
+const qrsVar = a.type === 'cert' && !!cfg.ajan && !!cfg.ajan.qrsUrl && !/sirket\.local/.test(cfg.ajan.qrsUrl);
+
 async function kayit() {
   baslik("1) QMC'deki kullanıcı kaydı");
-  if (a.type !== 'cert' || !cfg.ajan || !cfg.ajan.qrsUrl || /sirket\.local/.test(cfg.ajan.qrsUrl)) return bilgi('ajan.qrsUrl ya da sertifika ayarlı değil, bu adım atlandı.');
+  if (!qrsVar) return bilgi('ajan.qrsUrl ya da sertifika ayarlı değil, bu adım atlandı.');
   try {
     const l = await qrs(`/qrs/user/full?filter=${encodeURIComponent(`userId eq '${kisi.ad.replace(/'/g, "''")}'`)}`);
     const dizinler = l.map((u) => u.userDirectory);
@@ -184,7 +186,11 @@ async function dene(ad, f, cozum) {
 
   baslik('3) Veri bağlantıları (oturum uygulamasında)');
   const bs = await dene('Servis kullanıcısı', () => baglantilar(servis));
-  const bk = await dene('Kullanıcı', () => baglantilar(kisi), 'kullanıcının uygulama oluşturma yetkisi ve lisansı');
+  const bk = await dene('Kullanıcı', () => baglantilar(kisi), 'kullanıcının uygulama oluşturma yetkisi (QMC > Security rules, CreateApp) ve lisansı');
+  if (qrsVar) {
+    const bq = await dene("QRS'ten kullanıcının bağlantıları", () => qrs('/qrs/dataconnection', kisi));
+    if (Array.isArray(bq)) bilgi(`QRS'e göre kullanıcı: ${bq.length} bağlantı, "Meta" ${bq.some((x) => String(x.name).toLowerCase() === 'meta') ? 'var' : 'yok'}`);
+  }
   if (bs) bilgi(`Servis kullanıcısı: ${bs.length} bağlantı`);
   if (bk) {
     tamam(`Kullanıcı: ${bk.length} bağlantı${bk.length ? ` (${bk.join(', ')})` : ''}`);
@@ -194,24 +200,33 @@ async function dene(ad, f, cozum) {
   baslik('4) Uygulama');
   if (!appId) bilgi('appId verilmedi, atlandı.');
   else {
-    const r = await dene(
-      'Kullanıcı uygulamayı açamadı',
-      () =>
-        engine(kisi, appId, async (c) => {
-          const h = (await c(-1, 'OpenDoc', [appId, '', '', '', true])).qReturn.qHandle;
-          const script = (await c(h, 'GetScript')).qScript || '';
-          const meta = ((await c(h, 'GetAppLayout')).qLayout || {}).qMeta || {};
-          return { script, yetki: meta.privileges, yayinda: meta.published };
-        }),
-      "kullanıcının uygulamadaki yetkisi, section access'te kullanıcı satırı",
-    );
+    const oku = (kim) =>
+      engine(kim, appId, async (c) => {
+        const h = (await c(-1, 'OpenDoc', [appId, '', '', '', true])).qReturn.qHandle;
+        const script = (await c(h, 'GetScript')).qScript || '';
+        return { script, meta: ((await c(h, 'GetAppLayout')).qLayout || {}).qMeta || {} };
+      });
+    const yazYetki = (v) => (Array.isArray(v) ? v.join(', ') || '(boş liste)' : '(bildirilmedi)');
+    const rs = await dene('Servis kullanıcısı uygulamayı açamadı', () => oku(servis));
+    const r = await dene('Kullanıcı uygulamayı açamadı', () => oku(kisi), "kullanıcının uygulamadaki yetkisi, section access'te kullanıcı satırı");
     if (r) {
-      tamam(`Uygulama açıldı, script okundu (${r.script.length} karakter). Yayınlanmış: ${r.yayinda === undefined ? 'bilinmiyor' : r.yayinda ? 'evet' : 'hayır'}`);
-      if (Array.isArray(r.yetki)) {
-        tamam(`Qlik'in bildirdiği yetkiler: ${r.yetki.join(', ') || '(yok)'}`);
-        const y = r.yetki.map((x) => String(x).toLowerCase());
-        bilgi(y.includes('update') || y.includes('reload') ? 'Tasarımcı bu kullanıcıya QMC görevini başlattırır.' : 'Tasarımcı bu kullanıcıya QMC görevini başlattırmaz (update ya da reload yok).');
-      } else hata('Qlik uygulama yetkilerini bildirmedi (qMeta.privileges yok). Bu durumda tasarımcı QMC görevini başlatmaz.', 'bu çıktıyı proje sohbetinde paylaşın');
+      tamam(`Uygulama açıldı. Script: servis ${rs ? rs.script.length : '?'} karakter, kullanıcı ${r.script.length} karakter.`);
+      if (rs && rs.script && !r.script) hata("Qlik script'i bu kullanıcıya göstermiyor (boş döndürüyor).", "kullanıcı uygulamanın sahibi değilse beklenen durum; QMC'de App.Object kuralı gerekir");
+      else if (rs && !rs.script) hata("Uygulamanın script'i servis kullanıcısına da boş görünüyor.", "script'i olan bir uygulama seçin");
+
+      bilgi('Yetkiler nereden okunabiliyor (üç kaynak):');
+      const kaynaklar = [['Engine GetAppLayout', r.meta.privileges]];
+      const satir = (lk || []).find((d) => d.qDocId === appId);
+      kaynaklar.push(['Engine GetDocList  ', satir && satir.qMeta && satir.qMeta.privileges]);
+      if (qrsVar) {
+        const q = await dene('QRS uygulama kaydı', () => qrs(`/qrs/app/${appId}?privileges=true`, kisi));
+        kaynaklar.push(['QRS app            ', q && q.privileges]);
+        if (q) bilgi(`Sahip: ${q.owner && String(q.owner.userId).toLowerCase() === kisi.ad.toLowerCase() ? 'bu kullanıcı' : 'başkası'}, yayınlanmış: ${q.published ? 'evet' : 'hayır'}`);
+      }
+      for (const [k, v] of kaynaklar) bilgi(`  ${k}: ${yazYetki(v)}`);
+      bilgi(`  GetAppLayout qMeta alanları: ${Object.keys(r.meta).join(', ') || '(yok)'}`);
+      bilgi(`  GetDocList qMeta alanları  : ${satir ? Object.keys(satir.qMeta || {}).join(', ') || '(yok)' : '(uygulama listede yok)'}`);
+      if (!kaynaklar.some(([, v]) => Array.isArray(v))) hata('Hiçbir kaynak yetki bildirmedi.', 'bu çıktıyı proje sohbetinde paylaşın');
       if (!yaz) bilgi('Yazma denenmedi (--yaz ile denenir).');
       else if (!r.script) hata('Script boş göründüğü için yazma denenmedi.', 'script\'i olan bir deneme uygulaması seçin');
       else if (
