@@ -717,21 +717,38 @@ TFS entegrasyonuna kadar akışlar Qlik sunucusundaki ajan üzerinden saklanır.
 - Akışta birden çok Settings varsa uyarı verilir.
 - Lineage.qvs değişmedi (sürüm 16).
 
-### v1.14: Kavramlar, değişiklik takibi ve sürümler (2026-12-22)
+### v1.14 - v1.17: Kavramlar, sürümler ve prod talebi (2026-12-22)
 
-Modeldeki bir alan **kavram** olarak sertifikalanır; formülü ya da satır kuralları değişince bunu Tasarımcı fark eder ve onaya sunar. Alt paneldeki **Kavramlar** sekmesi. Akış bir Qlik uygulamasına bağlı olmalıdır.
+Modeldeki bir alan **kavram** olarak izlenir; formülü ya da satır kuralları değişince Tasarımcı bunu fark eder. Dev'de bu yalnız bir bildirimdir, hiçbir şeyi durdurmaz. Onay yalnız prod'a giderken, uygulamanın taşınacak sürümü için verilir. Alt paneldeki **Kavramlar** sekmesi; akış bir Qlik uygulamasına bağlı olmalıdır.
 
 - **İz:** her model alanı için kaynaktan alana tek formül ve o alanı etkileyen satır kuralları hesaplanır; ara tablolar ve ara adlar yok sayılır. Formül **Kolon lineage** sekmesinde de görünür.
   - İzi değiştirmeyenler: ara adım ekleme/çıkarma, resident yerine preceding load, ara alan adları, dönüşümün üst QVD katmanına taşınması, fazladan STORE/LOAD, `A*B` yerine `B*A`, outer join.
   - İzi değiştirenler: formül, kaynak kolon, WHERE, DISTINCT, GROUP BY, limit, concat, inner join ve benzeri satır kuralları.
   - Left join izi değiştirmez; satır çoğaltıp çoğaltmadığı Tasarımcı'dan başlatılan reload'da ölçülür, çoğaltırsa kavram bozulur.
-- **Durumlar:** `aday` → `sertifikalı`. İz değişirse `onay gerekli`; veri de farklıysa `bozuldu`. Yalnız alan adı değiştiyse yeni ada bağlama önerilir ve sertifika sürer. Değişiklik geri alınırsa sertifika kendiliğinden döner.
-- **Veri karşılaştırması:** sertifikalı akış ile tasarımdaki akış aynı kaynak veriyle oturum uygulamasında çalıştırılır; satır, tekil, boş, toplam, en küçük, en büyük ve metin uzunluğu karşılaştırılır. Uygulamaya ve QVD'lere yazılmaz. Bu ölçüler aynıysa değişiklik nedensiz, tek tıkla (toplu da) onaylanır; diğer durumlarda neden yazılır. Ölçüler aynıyken değerlerin satırlar arasında yer değiştirmiş olması yakalanmaz.
-- **Sürümler:** her onay yeni sürümdür (v1, v2 …): formül, satır kuralları, karşılaştırma, kim, ne zaman, neden ve o anki akışın kopyası saklanır. Eski ve yeni yan yana görünür; her geçiş geçmişe yazılır. Kaldırılan kavramın geçmişi dosyada kalır.
-- **Onaylayanlar:** `/admin` > Genel ayarlar > Kavram sertifikası (`ayarlar.<katman>.kavram`: `surec`, `sahip`, `maxSatir`, `maxSn`). Guided: Qlik ekibi. Self-service (varsayılan): uygulama sahibi ve Qlik ekibi; iki rolü de taşıyan kişi tek onayla tamamlar. Qlik ekibi `Concept_<uygulama kimliği>` kaynağında `publish` kuralıyla belirlenir, kural yoksa yöneticilerdir. `sahip` boşsa uygulamaya gönderme yetkisi olanlar sahiptir.
-- **Uygulamalar arası:** bir uygulamanın yazdığı QVD'yi okuyan diğer uygulamaların kavramları, üst akış gönderilince yeniden değerlendirilir. Zincir yalnız Tasarımcı'dan v1.14 ve sonrasında gönderilmiş akışları bilir.
-- **Engellemez:** kavramın onay beklemesi Qlik'e göndermeyi ve reload'u durdurmaz; gönderim sonucunda durumu değişen kavramlar listelenir.
-- **Saklama:** sunucuda `data/kavramlar/<uygulama kimliği>.json` (yedek klasörünün yanında). Bu klasörü yedekleyin.
+- **Durumlar:** `yeni` (onaylı sürümü yok), `onaylı` (onaylı bir sürümle aynı), `değişti`, `bozuldu` (alan modelden kalktı ya da join satır çoğalttı). Yalnız alan adı değiştiyse yeni ada bağlama önerilir. Değişiklik geri alınırsa durum kendiliğinden `onaylı`ya döner.
+- **Prod talebi:** bir talep = bir uygulamanın bir akış sürümü. Kavramlar > **Prod talebi** ile açılır, dev'e son gönderilen sürüm sabitlenir; dev'deki sonraki işler talebe girmez.
+  - Rapor, bu sürümü prod'da duran sürümlerle karşılaştırır: değişen kavramlar (nedenine göre gruplu, eski ve yeni formül), kavram olmayan değişen alanlar ve **bu sürüm yüzünden diğer uygulamalarda değişen kavramlar**. Mimarın onayı bunları da kapsar; diğer uygulama için ayrı talep gerekmez, onun kavramının geçmişine bu talep yazılır.
+  - Bir uygulamanın prod'daki reload'u bozulacaksa talep onaya sunulamaz; sıradaki adım yazılır (önce diğerini taşı, ya da eski kolonu da yazarak taşı → diğerini yeni kolona geçir ve taşı → eski kolonu kaldır).
+  - Testçiler her kavramı "test edildi" ya da "sorunlu" diye işaretler. İşaret formüle bağlıdır: formül değişirse düşer, değişmezse kalır. Sunmayı ve onayı engellemez, mimara gösterilir.
+  - Mimar nedeniyle onaylar ya da geri çevirir. Onaylanınca değişen her kavramın yeni sürümü (v1, v2 …) açılır: formül, satır kuralları, kim, ne zaman, neden, hangi talep. Yalnız onaylanan sürüm taşınmalıdır.
+  - Taşımadan sonra prod okununca: script'teki sürüm onaylananla aynıysa talep `taşındı` olur. Onaylı bir talepten gelmeyen sürüm prod'da görülürse **UAT · PROD** ekranında kırmızı uyarı çıkar. Tasarımcı taşımayı kendisi yapmaz ve Micro Focus'u durdurmaz.
+  - Onaydan sonra prod başka bir taşımayla değişip sonucu etkilerse talep "yeniden bakılmalı" der. Onaylanmış ama taşınmamış diğer taleplerle birlikte oluşacak hâl de onay anında hesaplanır.
+  - Eski sürüme dönmek için taşınmış talepte **Bu sürümü tuvale aç**, Qlik'e gönder, taşı. Sürüm daha önce onaylandığı için yeni onay gerekmez.
+  - **Jira için kopyala** raporu ve bağlantıyı düz metin olarak verir. Bütün talepler `/talepler` sayfasındadır (üst çubukta **Prod talepleri**).
+- **UAT'de düzeltme:** düzeltme dev'de yapılıp yeniden taşınır, sayısı sınırsızdır ve onay istemez. Dev'de yarım iş varsa talepteki **UAT sürümünü düzelt**, UAT'de duran sürümü tuvale açar; yarım iş tarayıcıda (kayıt bağıyla) saklanır ve **Yarım kalan işe dön** ile geri gelir. Yeni sürüm talebe alınınca eski onay düşer ve rapor yalnız son onaydan beri değişenleri gösterebilir. Düzeltme dev'deki asıl akışa girmediyse Kavramlar sekmesi hangi alanlarda eksik olduğunu yazar.
+- **Yetkiler:** talebi, uygulamaya gönderme yetkisi olan açar ve sunar. Mimar `Concept_<uygulama kimliği>` kaynağında `publish`, testçi `read` kuralıyla belirlenir; kural yoksa ikisi de yöneticilerdir. `/admin` > Genel ayarlar'da onaylayan "mimar" (varsayılan) ya da "uygulama sahibi ve mimar" seçilir (`ayarlar.<katman>.kavram`: `surec`, `sahip`).
+- **Açma/kapatma:** `/admin` > Genel ayarlar. "Kavram takibi ve prod talepleri" kutusunda genel anahtar, altındaki "nerede ve kimde açık" tablosunda istisnalar: rol, AD grubu, stream, uygulama, kullanıcı (`ayarlar.<katman>.kavram.acik`). Sıra: genel → rol ve AD grubu → stream → uygulama → kullanıcı; sonraki öncekini ezer. Varsayılan açık. Kapalı olan yerde sekme görünmez; kayıtlar silinmez, yeniden açılınca kaldığı yerden sürer.
+- **Stream katmanı** tüm genel ayarlarda kullanılabilir (`ayarlar.streamler`, anahtar stream adı). Uygulama-stream eşlemesi Qlik'ten okunur ve bir dakika saklanır; yayınlanmamış uygulamanın stream'i yoktur.
+- **Uygulamalar arası:** iz, QVD'yi yazan uygulamaların akışlarına kadar uzanır; üstteki uygulama gönderilince ona dayanan kavramlar yeniden değerlendirilir ve hangi kaynak kavramın değiştiği yazılır. Kaynağı yazan akış bilinmeden onaylanmış kavram, o akışın ilk talebi onaylanınca kendiliğinden zincire alınır. Zincir yalnız Tasarımcı'dan v1.14 ve sonrasında gönderilmiş akışları bilir.
+- **Etkilenen uygulamalar:** akış tasarlanırken, gönderilmeden önce, onun QVD'lerini okuyan diğer uygulamalarda hangi kavramların değişeceği ve artık yazılmayan kolon yüzünden hangi reload'un hata vereceği gösterilir. Sekme başlığındaki ⚠ uygulama sayısıdır. Son gönderilen akışla karşılaştırılır; yalnız Tasarımcı'dan v1.14 ve sonrasında gönderilmiş uygulamalar bilinir.
+- **Gönderim:** kavram durumu dev'e gönderimi ve reload'u hiçbir zaman durdurmaz. Durumu değişen kavramlar gönderimden sonra listelenir.
+- **Ortamlar (UAT, PROD; v1.16):** `config/local.json` içindeki `ortamlar` listesine her kurulumun adı, `engineUrl` ve `auth` bilgisi yazılır (verilmeyen alanlar `qlik` ayarından gelir). Tasarımcı oradan yalnız uygulama listesini ve script'i okur; yazma, reload ya da taşıma yapmaz. Gerekli: sunucudan o Engine'lere erişim (4747) ve uygulamaları görebilen bir servis kullanıcısı.
+  - Uygulamalar ada ya da stream'e göre değil, script'in imza satırına yazılan **dev uygulama kimliği** ve **akış sürümü** ile eşlenir. v1.16'dan önce gönderilmiş uygulamalarda kimlik yoktur; dev'den bir kez yeniden gönderilip taşınınca eşlenir.
+  - Onaylı sürümler tek yerde, dev kaydındadır. Kavramlar sekmesindeki **UAT · PROD** ekranı, orada duran sürümlerin formülüne bakarak her ortamın durumunu hesaplar. Prod, `onay: true` yazılan ortamdır; yazılmadıysa listenin sonuncusudur. Hiç ortam tanımlı değilse talep, son onaylanan sürümlerle karşılaştırılır.
+  - **Taşımadan önce bak:** talep açmadan, dev'e gönderilmiş son sürüm seçilen ortama taşınırsa ne değişeceğini gösterir.
+  - Script elle değiştirildiyse, akışı kayıtlı değilse ya da dayandığı uygulama orada tanınmıyorsa durum `bilinmiyor` olur. Aynı uygulamanın birden çok kopyası varsa asıl olan `/admin` > **Ortamlar** sekmesinde seçilir.
+  - Ortamlar ekran açıldığında 30 dakikadan eskiyse arka planda yeniden okunur; değişmeyen uygulamanın script'i yeniden açılmaz. Son okuma `data/ortamlar.json`, gönderilen her sürümün akışı `data/kavramlar/akislar/` altındadır.
+- **Saklama:** sunucuda `data/kavramlar/<uygulama kimliği>.json` ve `data/talepler/T-<no>.json` (yedek klasörünün yanında). Bu klasörleri yedekleyin.
 - **Sınırlar:** CustomScript ve CallSub'ın içi ayrıştırılmaz, metni değişirse değişti sayılır; izlenemeyen parçalar ekranda yazılır. QMC'den başlatılan reload'da join ölçülmez. Gerçek Qlik'te denenmedi.
 - Lineage.qvs değişmedi (sürüm 16).
 
@@ -767,7 +784,7 @@ sunucu tarafında doğrulama için aynen kullanılabilir.
 - Join korumasının ve preceding load katmanlarının gerçek Qlik'te denenmesi gerekiyor.
 - Akışların sunucu kaydı Qlik ajanının klasöründedir (v1.10); TFS entegrasyonu sonraki aşamada.
 - Kimlik doğrulama sunucunun önündeki proxy'ye bırakıldı (başlık). Doğrudan erişime kapatın; aksi halde başlık taklit edilebilir.
-- Kavram veri karşılaştırması ve reload'daki join ölçümü gerçek Qlik'te denenmedi (v1.14).
+- Kavramlar için reload'daki join ölçümü gerçek Qlik'te denenmedi (v1.14). Ortam okuma ve talep akışı yalnız deneme modunda denendi (v1.17). Taşıma aracı script'i değiştirirse imza bozulur ve sürüm tanınmaz.
 - v0.3 bileşenlerinden gerçek Qlik'te doğrulanması gerekenler: BUFFER'ın preceding load ile yeri, `FROM_FIELD`
   söz dizimi, `LET $(_qsd_ad) = …` ile değişken oluşturma, DQ'daki bilerek hata, Hierarchy parametre sırası.
 - Node tarafında Lineage QVD + reload log toplayıcısı (alan düzeyi graf) henüz yok.
