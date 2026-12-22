@@ -27,6 +27,7 @@ Repoda yalnızca şu dosyalar var:
 | `qlik-script-designer.bundle.enc` | Tüm kaynak kodu tek dosyada, AES-256-GCM ile şifreli (anahtar repoda yok) |
 | `unbundle.js` | Bundle'ı anahtarla çözüp klasör yapısına açar; şifreleme ve anahtar üretme de yapar (bağımlılık yok) |
 | `config-diff.js` | Yeni sürümün ayar dosyasını kendi ortamınızınkiyle karşılaştırır (bağımlılık yok) |
+| `qlik-yetki-test.js` | Kullanıcı kimliğiyle Qlik erişimini ortamınızda dener (v1.18) |
 | `README.md` | Bu dosya |
 | `docs/bilesen-qlik-help-esleme.md` | Bileşen ile Qlik Sense yardım sayfaları eşlemesi (kullanıcılar için başlangıç dokümanı) |
 | `qlik/Lineage.qvs` | Lineage alt rutin kütüphanesi (Qlik'e kopyalanacak) |
@@ -101,7 +102,7 @@ node config-diff.js yeni/server/config/default.json eski/server/config/default.j
 - Sertifikalar: `server/certs/` (root.pem, client.pem, client_key.pem).
 - Ortam değişkenleri: `PORT`, `QLIK_MODE` (enigma|mock), `QLIK_ENGINE_URL`, `QLIK_AUTH_TYPE`.
 - Uygulama listesi ve yeni uygulama için `{appId}` yerine `engineData` kullanılır.
-- Kimlik doğrulama yok (geliştirme/test aracı). Script yazan kullanıcı, config'teki servis kullanıcısıdır.
+- Buradaki `userId` servis kullanıcısıdır. Kullanıcının yaptığı işlemler Qlik'e giriş yapan kişinin kimliğiyle gider (v1.18, `qlik.kullaniciYetkisi`).
 
 ### Lineage kütüphanesini Qlik'e koymak
 
@@ -219,8 +220,8 @@ Notlar:
 - **Bağlantılar** Qlik'ten gelir (`GET /api/qlik/connections`) ve yetkiye göre süzülür; düğümlerde açılır liste olarak seçilir.
   İzinli klasörler yol alanlarında öneri olarak çıkar.
 - **Qlik'e gönder**: tarayıcı script göndermez, **akış JSON'unu** gönderir. Sunucu script'i kullanıcının yetkileriyle kendisi
-  üretir (`server/src/_core` = `web/src/core` kopyası, build sırasında `tools/sync-core.js` ile), Qlik'e servis kullanıcısıyla
-  yazar ve tasarımcı bölümüne imza koyar (`// qsd-imza: <sha256> | kullanıcı | zaman | akış`). Qlik'te bu bölüm elle
+  üretir (`server/src/_core` = `web/src/core` kopyası, build sırasında `tools/sync-core.js` ile), Qlik'e giriş yapan
+  kullanıcının kimliğiyle (v1.18) yazar ve tasarımcı bölümüne imza koyar (`// qsd-imza: <sha256> | kullanıcı | zaman | akış`). Qlik'te bu bölüm elle
   değiştirilirse sonraki gönderim reddedilir; "Yine de yaz" ile (force) üzerine yazılır, eski script her durumda yedeklenir.
   `GET /api/qlik/apps/:id/check` imza durumunu verir.
 - **SQL etiketi**: LoadSQL ve IncrementalLoad SQL'inin başına `/* qsd app=.., akis=.., adim=.., kullanici=.. */` eklenir
@@ -330,7 +331,7 @@ Zorunludur, kullanıcı kapatamaz; `kolonLineage` ayarı v1.3'te tamamen kaldır
 (`GET /api/files?path=lib://QVD/`). Kök, Qlik'teki klasör bağlantılarıdır; yetki dosyasındaki `yollar`a göre
 süzülür (izin `lib://QVD/Satis/` ise `QVD` görünür ama içinde yalnızca `Satis` listelenir). STORE/IncrementalLoad
 yollarında yazma yetkisi (`yazmaYollari`) olan klasörler görünür ve dosya adı girilir. Liste varsayılan olarak
-Qlik Engine'den gelir (`GetFolderItemsForConnection`, servis kullanıcısıyla).
+Qlik Engine'den gelir (`GetFolderItemsForConnection`, giriş yapan kullanıcının kimliğiyle).
 
 **QVD alanları.** LoadQvd'de "Alanları QVD'den oku" düğmesi QVD'nin XML başlığındaki alan listesini getirir
 (`GET /api/qvd/fields?path=…`). Alan kutusu boşsa hepsi yazılır, doluysa yalnızca eksikler eklenir. Seçiciden
@@ -415,7 +416,7 @@ Yalnızca `x-qsd-anahtar` başlığı doğru olan (ve `izinliIstemciler` doluysa
 - Testler: `node --test agent/test/`.
 
 Tasarımcı sunucusunda `ajan.mod: http`, `ajan.url`, `ajan.anahtar` (ya da `QSD_AJAN_ANAHTAR`). `ajan.mod: kapali` ise
-reload Engine üzerinden (servis kullanıcısı) yapılır ve canlı izleme Engine log'undan gelir; QVD silme kapalıdır.
+reload Engine üzerinden (başlatan kullanıcının kimliğiyle) yapılır ve canlı izleme Engine log'undan gelir; QVD silme kapalıdır.
 
 **Canlı izleme.** Script her bileşenin başına ve sonuna `TRACE ##QSD <id> BASLA/BITTI` yazar (Akış ayarları:
 `izleme`, varsayılan açık; ham script'te yoktur). Alt paneldeki **Çalıştır** sekmesinde bağlı uygulama için
@@ -772,6 +773,30 @@ server/src/api/      /api/health, /api/qlik/apps, /api/qlik/apps/:id/script, /ap
 `web/src/core` saf TypeScript'tir, React'e bağımlı değildir. İleride AI'ın akış JSON'u üretmesi ve
 sunucu tarafında doğrulama için aynen kullanılabilir.
 
+### v1.18: Qlik işlemleri kullanıcının yetkisiyle (2026-12-22)
+
+Kullanıcının yaptığı işlemler Qlik'e **giriş yapan kişinin** kimliğiyle gider, yani tasarımcı kurallarının yanında Qlik'in kendi güvenlik kuralları ve section access de geçerlidir. Yeni sertifika gerekmez: var olan sertifikayla `X-Qlik-User` başlığına kullanıcı yazılır.
+
+| Kullanıcının kimliğiyle | Servis kullanıcısıyla (`qlik.auth`, `ajan.qrsKullanici`) |
+|---|---|
+| Uygulama listesi ve oluşturma | Yönetim ekranının uygulama/bağlantı listesi, stream eşlemesi |
+| Script okuma, imza kontrolü, yazma | Script sözlüğü, sözdizimi denetimi, bellek ölçümü |
+| Bağlantı listesi, klasör gezme, QVD alanları | UAT/PROD taraması |
+| Önizleme | QMC görevini oluşturma, başlatma, durdurma, durum ve log okuma |
+| Engine reload | Ajan: QVD silme, çöp, sunucudaki akışlar, canlı log |
+
+- **QMC görevi:** başlatmadan önce kullanıcının uygulamadaki yetkisi Qlik'e sorulur; `update` ya da `reload` yoksa, ya da Qlik yetki bildirmezse görev başlamaz. Görevi yine `sa_scheduler` çalıştırır. Başkasının başlattığı görevi durdururken de aynı denetim yapılır.
+- **Script yazma:** gönderimden önce kullanıcının uygulamada `update` yetkisi Qlik'e sorulur; yoksa ya da bildirilmezse yazılmaz.
+- **Ayar** (`qlik.kullaniciYetkisi`): `acik` (varsayılan `true`; `false` eski davranış) ve `dizinler` (AD alan adı QMC'deki User Directory adından farklıysa, ör. `{"SIRKET": "SIRKET_AD"}`).
+- Script'i görme yetkisi olmayana Qlik hata değil boş script döndürür. Tasarımcı bunu fark eder (`SCRIPT_GIZLI`) ve üzerine yazmaz.
+- Bağlantı listesi, klasör gezme ve önizleme için kullanıcının Qlik'te uygulama oluşturma yetkisi olmalıdır (oturum uygulaması açılır).
+- Kullanıcı Qlik kimliğine çevrilemezse işlem hata verir, servis kullanıcısına düşülmez.
+- `files.klasorler` ile doğrudan okunan klasörlerde de kullanıcının bağlantıyı Qlik'te görebildiği denetlenir.
+- Engine ile reload yapan herkesin `lib://Meta` bağlantısına yetkisi olmalıdır (lineage buraya yazılır).
+- Sunucu istediği kullanıcının yerine geçebildiği için canlıda `auth.ldap.mode` "ldap" olmalı, `allowDevUser` kapalı kalmalı, HTTPS ve `auth.session.secure: true` kullanılmalıdır. Eksik olanlar açılışta uyarı olarak yazılır.
+- **Önce deneyin:** repo kökündeki `qlik-yetki-test.js` dosyasını `server` klasörüne kopyalayıp `node qlik-yetki-test.js "SIRKET\kullanici" <appId>` çalıştırın.
+- Lineage.qvs değişmedi.
+
 ## Bilinen sınırlar / sonraki adımlar
 
 - Gerçek Qlik Sense'te denenmedi. Özellikle `SET vF = …` çok satırlı değişkenler, `vFmt` içindeki
@@ -783,7 +808,7 @@ sunucu tarafında doğrulama için aynen kullanılabilir.
 - Ajan, QRS çağrıları, script log biçimi ve metadata servisi gerçek Qlik'te denenmedi.
 - Join korumasının ve preceding load katmanlarının gerçek Qlik'te denenmesi gerekiyor.
 - Akışların sunucu kaydı Qlik ajanının klasöründedir (v1.10); TFS entegrasyonu sonraki aşamada.
-- Kimlik doğrulama sunucunun önündeki proxy'ye bırakıldı (başlık). Doğrudan erişime kapatın; aksi halde başlık taklit edilebilir.
+- Kullanıcı kimliğiyle Qlik erişimi (v1.18) sahte Engine ile sınandı, gerçek Qlik'te denenmedi; önce `qlik-yetki-test.js` ile deneyin.
 - Kavramlar için reload'daki join ölçümü gerçek Qlik'te denenmedi (v1.14). Ortam okuma ve talep akışı yalnız deneme modunda denendi (v1.17). Taşıma aracı script'i değiştirirse imza bozulur ve sürüm tanınmaz.
 - v0.3 bileşenlerinden gerçek Qlik'te doğrulanması gerekenler: BUFFER'ın preceding load ile yeri, `FROM_FIELD`
   söz dizimi, `LET $(_qsd_ad) = …` ile değişken oluşturma, DQ'daki bilerek hata, Hierarchy parametre sırası.
