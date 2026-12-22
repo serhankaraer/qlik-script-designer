@@ -27,6 +27,7 @@ Repoda yalnızca şu dosyalar var:
 | `qlik-script-designer.bundle.enc` | Tüm kaynak kodu tek dosyada, AES-256-GCM ile şifreli (anahtar repoda yok) |
 | `unbundle.js` | Bundle'ı anahtarla çözüp klasör yapısına açar; şifreleme ve anahtar üretme de yapar (bağımlılık yok) |
 | `config-diff.js` | Yeni sürümün ayar dosyasını kendi ortamınızınkiyle karşılaştırır (bağımlılık yok) |
+| `qvd-sil-test.js` | QVD silinemiyorsa nerede takıldığını bulur; verilen QVD'yi silmez. Tasarımcının `server` klasörüne ya da Qlik sunucusunda `ajan.js`'in yanına kopyalanıp çalıştırılır, kullanımı dosyanın başında (bağımlılık yok) |
 | `README.md` | Bu dosya |
 | `docs/bilesen-qlik-help-esleme.md` | Bileşen ile Qlik Sense yardım sayfaları eşlemesi (kullanıcılar için başlangıç dokümanı) |
 | `qlik/Lineage.qvs` | Lineage alt rutin kütüphanesi (Qlik'e kopyalanacak) |
