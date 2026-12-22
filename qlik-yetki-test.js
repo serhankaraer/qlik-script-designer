@@ -5,10 +5,10 @@
  *
  *   node qlik-yetki-test.js "SIRKET\kullanici"                   liste, bağlantı ve QMC kaydı
  *   node qlik-yetki-test.js "SIRKET\kullanici" <appId>           + o uygulamanın script'i ve yetkileri
- *   node qlik-yetki-test.js "SIRKET\kullanici" <appId> --yaz     + uygulamanın script'ini AYNEN geri yazar ve kaydeder
+ *   node qlik-yetki-test.js "SIRKET\kullanici" <appId> --yaz     + script'in sonuna bir yorum satırı yazar, sonra eski haline döndürür
  *
- * --yaz verilmezse hiçbir şey değiştirilmez. --yaz ile script aynı kalır ama uygulamanın değişme tarihi yenilenir;
- * bir deneme uygulamasında kullanın. Script metni, uygulama adları ve sertifikalar ekrana yazılmaz.
+ * --yaz verilmezse hiçbir şey değiştirilmez. --yaz yalnız deneme uygulamasında kullanılmalı: script önce bu klasöre
+ * yedeklenir, kullanıcının kimliğiyle değiştirilir, servis kullanıcısıyla okunup gerçekten kaydedildiği doğrulanır, geri alınır. Script metni, uygulama adları ve sertifikalar ekrana yazılmaz.
  * Lisansı olmayan ya da QMC'de kaydı olmayan kullanıcıyı denemek için o kullanıcının adını verin.
  */
 'use strict';
@@ -229,22 +229,32 @@ async function dene(ad, f, cozum) {
       if (!kaynaklar.some(([, v]) => Array.isArray(v))) hata('Hiçbir kaynak yetki bildirmedi.', 'bu çıktıyı proje sohbetinde paylaşın');
       if (!yaz) bilgi('Yazma denenmedi (--yaz ile denenir).');
       else if (!r.script) hata('Script boş göründüğü için yazma denenmedi.', 'script\'i olan bir deneme uygulaması seçin');
-      else if (
-        await dene(
-          'Kullanıcı script\'i yazamadı',
-          () =>
-            engine(kisi, appId, async (c) => {
-              const h = (await c(-1, 'OpenDoc', [appId, '', '', '', false])).qReturn.qHandle;
-              const s = (await c(h, 'GetScript')).qScript;
-              if (s !== r.script) throw new Error('script bu arada değişmiş, dokunulmadı');
-              await c(h, 'SetScript', [s]);
-              await c(h, 'DoSave', ['']);
-              return true;
-            }),
-          "kullanıcının uygulamadaki Update yetkisi; yayınlanmış uygulamada ayrı QMC kuralı gerekebilir",
-        )
-      )
-        tamam('Script aynen geri yazıldı ve kaydedildi.');
+      else {
+        const yedek = path.join(__dirname, `yetki-test-yedek-${appId}-${Date.now()}.qvs`);
+        fs.writeFileSync(yedek, r.script, 'utf8');
+        bilgi(`Yedek: ${yedek}`);
+        const ek = `\n// qlik-yetki-test ${crypto.randomBytes(4).toString('hex')}`;
+        const yazdir = (kim, beklenen, yeni) =>
+          engine(kim, appId, async (c) => {
+            const h = (await c(-1, 'OpenDoc', [appId, '', '', '', false])).qReturn.qHandle;
+            if ((await c(h, 'GetScript')).qScript !== beklenen) throw new Error('script beklenen halde değil, dokunulmadı');
+            await c(h, 'SetScript', [yeni]);
+            await c(h, 'DoSave', ['']);
+            return true;
+          });
+        await dene('Kullanıcı script\'i yazamadı', () => yazdir(kisi, r.script, r.script + ek), "Qlik yazmayı reddetti (kullanıcının Update yetkisi yoksa beklenen sonuç)");
+        const son = await dene('Yazma sonrası okuma', () => oku(servis));
+        if (son && son.script === r.script + ek) {
+          const y = kaynaklar.map(([, v]) => v).find(Array.isArray);
+          const upd = y && y.some((x) => String(x).toLowerCase() === 'update');
+          tamam("Kullanıcının kimliğiyle yazılan değişiklik gerçekten kaydedildi.");
+          bilgi(upd ? "Qlik'in bildirdiği yetkilerde Update var: yazmaya QMC kuralı izin veriyor." : 'DİKKAT: bildirilen yetkilerde Update yok ama Qlik yine de yazdı. Tasarımcı bu durumda kendisi engeller.');
+          let geri = await dene('Eski haline döndürme (kullanıcı)', () => yazdir(kisi, r.script + ek, r.script));
+          if (!geri) geri = await dene('Eski haline döndürme (servis)', () => yazdir(servis, r.script + ek, r.script));
+          if (geri) tamam('Script eski haline döndürüldü.');
+          else hata("Script eski haline döndürülemedi; sonunda bir yorum satırı kaldı.", `yedek dosyası: ${yedek}`);
+        } else if (son) tamam("Qlik'teki script değişmedi.");
+      }
     }
   }
 })()

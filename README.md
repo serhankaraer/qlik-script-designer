@@ -786,6 +786,7 @@ Kullanıcının yaptığı işlemler Qlik'e **giriş yapan kişinin** kimliğiyl
 | Engine reload | Ajan: QVD silme, çöp, sunucudaki akışlar, canlı log |
 
 - **QMC görevi:** başlatmadan önce kullanıcının uygulamadaki yetkisi Qlik'e sorulur; `update` ya da `reload` yoksa, ya da Qlik yetki bildirmezse görev başlamaz. Görevi yine `sa_scheduler` çalıştırır. Başkasının başlattığı görevi durdururken de aynı denetim yapılır.
+- **Script yazma:** gönderimden önce kullanıcının uygulamada `update` yetkisi Qlik'e sorulur; yoksa ya da bildirilmezse yazılmaz.
 - **Ayar** (`qlik.kullaniciYetkisi`): `acik` (varsayılan `true`; `false` eski davranış) ve `dizinler` (AD alan adı QMC'deki User Directory adından farklıysa, ör. `{"SIRKET": "SIRKET_AD"}`).
 - Script'i görme yetkisi olmayana Qlik hata değil boş script döndürür. Tasarımcı bunu fark eder (`SCRIPT_GIZLI`) ve üzerine yazmaz.
 - Bağlantı listesi, klasör gezme ve önizleme için kullanıcının Qlik'te uygulama oluşturma yetkisi olmalıdır (oturum uygulaması açılır).
